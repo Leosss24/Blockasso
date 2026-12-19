@@ -1,0 +1,32 @@
+# Blockasso
+
+Guía para construir mosaicos en Minecraft sin mods. Lee estructuras `.nbt` de Minecraft Java con alfombras, lana, hormigón o cemento de colores y dicta los bloques en castellano. El avance se guarda en el navegador.
+
+## Abrir la guía
+
+Abre `guia-de-mosaicos.html` en Chrome o Edge. Puedes cargar un NBT o probar el mosaico incluido. La fila 1 es la de arriba y la columna 1 es la de la izquierda. Elige el intervalo y si quieres recorrer el dibujo por filas o columnas.
+
+**Continuar en zigzag** cambia de sentido al pasar a la siguiente línea. La vista **Bloque actual** muestra los cinco siguientes. Puedes silenciar el dictado y seguir con el temporizador o avanzar a mano.
+
+## Usar los atajos desde Minecraft
+
+En Windows, extrae el proyecto completo y ejecuta `Abrir guia con atajos.cmd`. En el navegador, pulsa **Activar atajos** antes de volver al juego. El lanzador se queda en el área de notificación de Windows. Desde su icono puedes volver a abrir la guía o cerrar los atajos.
+
+Si ya tenías avance en otro navegador, usa **Copiar enlace de la guía** en el menú del icono y abre el enlace allí.
+
+| Teclas | Acción |
+|---|---|
+| Ctrl + Alt + F7 | Retroceder un bloque |
+| Ctrl + Alt + F8 | Pausar o reproducir |
+| Ctrl + Alt + F9 | Repetir el color |
+| Ctrl + Alt + F10 | Marcar el bloque y avanzar |
+
+Retroceder o avanzar a mano pausa el recorrido. Repetir el color durante la reproducción reinicia el intervalo del bloque actual. El lanzador se comunica con la guía por una conexión local y funciona sin conexión a internet.
+
+## Editar la guía
+
+Los archivos de la interfaz están en `mosaico-minecraft`. Regenera el HTML portable con Node.js después de editarlos.
+
+```powershell
+node .\mosaico-minecraft\compilar.mjs
+```

@@ -1,0 +1,711 @@
+"use strict";
+
+(() => {
+  const { colors, load, validSize, encodeBytes, decodeBytes, maxBytes } = window.MosaicNBT;
+  const { example, speech, sampleRate } = window.MosaicResources;
+  const storageKey = "guia-mosaicos:v1:";
+  const $ = id => document.getElementById(id);
+  const number = new Intl.NumberFormat("es-ES");
+  const percent = new Intl.NumberFormat("es-ES", { style: "percent", maximumFractionDigits: 1 });
+  const routeButtons = [...document.querySelectorAll("[data-route]")];
+  const viewButtons = [...document.querySelectorAll("[data-view]")];
+  const mapContext = $("art").getContext("2d");
+  const lineContext = $("line-art").getContext("2d");
+  const inputs = [$("row"), $("column"), $("go"), $("interval"), $("auto-next"), $("audio-enabled"), ...routeButtons, ...viewButtons];
+  const minInterval = Number($("interval").min);
+  const maxInterval = Number($("interval").max);
+  const buffers = new Map();
+  let mosaic;
+  let state;
+  let audio;
+  let preview;
+  let run;
+  let audioIntent = 0;
+  let loadIntent = 0;
+  let locationDirty = false;
+  let currentCached = true;
+  let routeFinished = false;
+  let muted = storageGet("audio-muted") === true;
+
+  function notice(element, message, error = false) {
+    element.textContent = message;
+    element.hidden = !message;
+    element.dataset.error = String(error);
+  }
+
+  function storageGet(key) {
+    try {
+      return JSON.parse(localStorage.getItem(storageKey + key));
+    } catch {
+      return null;
+    }
+  }
+
+  function storageSet(key, value) {
+    try {
+      localStorage.setItem(storageKey + key, JSON.stringify(value));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function canUseInterval(value) {
+    return Number.isFinite(value) && value >= minInterval && value <= maxInterval;
+  }
+
+  function restoreMosaic(saved) {
+    if (!saved || typeof saved.key !== "string" || typeof saved.name !== "string" ||
+        typeof saved.cells !== "string" || !validSize(saved.width, saved.height)) return null;
+    try {
+      const cells = decodeBytes(saved.cells);
+      if (cells.length !== saved.width * saved.height || cells.some(id => id >= colors.length)) return null;
+      const blocks = cells.reduce((sum, id) => sum + Number(id !== 0), 0);
+      return blocks ? { ...saved, cells, blocks } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function restoreState() {
+    const saved = storageGet("avance:" + mosaic.key) || {};
+    const done = new Uint8Array(Math.ceil(mosaic.cells.length / 8));
+    if (typeof saved.done === "string") {
+      try {
+        const previous = decodeBytes(saved.done);
+        if (previous.length === done.length) done.set(previous);
+      } catch {
+        // A damaged record can be replaced as soon as the user resumes work.
+      }
+    }
+    const placed = mosaic.cells.reduce((sum, color, index) => {
+      const isDone = done[index >> 3] & (1 << (index & 7));
+      return sum + Number(Boolean(color && isDone));
+    }, 0);
+    const direction = saved.direction === "column" ? "column" : "row";
+    const lineCount = direction === "row" ? mosaic.height : mosaic.width;
+    return {
+      done,
+      placed,
+      index: Number.isInteger(saved.index) && saved.index >= 0 && saved.index < mosaic.cells.length ? saved.index : 0,
+      direction,
+      view: ["all", "row", "column", "sequence"].includes(saved.view) ? saved.view : "all",
+      seconds: canUseInterval(saved.seconds) ? saved.seconds : 2,
+      autoNext: saved.autoNext === true,
+      anchorLine: Number.isInteger(saved.anchorLine) && saved.anchorLine >= 0 && saved.anchorLine < lineCount ? saved.anchorLine : null,
+    };
+  }
+
+  function save() {
+    if (!state) return;
+    const saved = storageSet("avance:" + mosaic.key, {
+      index: state.index, direction: state.direction, view: state.view, seconds: state.seconds, done: encodeBytes(state.done),
+      autoNext: state.autoNext, anchorLine: state.anchorLine,
+    });
+    $("save-status").textContent = saved
+      ? currentCached ? "Guardado en este navegador" : "Vuelve a abrir el NBT para retomar"
+      : "El navegador no pudo guardar";
+  }
+
+  function coordinates(index) {
+    return { row: Math.floor(index / mosaic.width), col: index % mosaic.width };
+  }
+
+  function isDone(index) {
+    return Boolean(state.done[index >> 3] & (1 << (index & 7)));
+  }
+
+  function mapPixel(index) {
+    const pixel = colors[mosaic.cells[index]];
+    if (!pixel.rgb) return pixel.css;
+    if (!isDone(index)) return pixel.css;
+    const tint = [130, 199, 150];
+    return `rgb(${pixel.rgb.map((value, channel) => Math.round(value * .59 + tint[channel] * .41)).join(" ")})`;
+  }
+
+  function setDone(index, done) {
+    if (!mosaic.cells[index] || isDone(index) === done) return;
+    const byte = index >> 3;
+    state.done[byte] ^= 1 << (index & 7);
+    state.placed += done ? 1 : -1;
+    const { row, col } = coordinates(index);
+    mapContext.fillStyle = mapPixel(index);
+    mapContext.fillRect(col, row, 1, 1);
+  }
+
+  function linePosition(from = state.index, direction = state.direction) {
+    const { row, col } = coordinates(from);
+    return direction === "row"
+      ? { line: row, position: col, length: mosaic.width, lines: mosaic.height, step: 1 }
+      : { line: col, position: row, length: mosaic.height, lines: mosaic.width, step: mosaic.width };
+  }
+
+  function traversal() {
+    const { line, position, length, lines } = linePosition();
+    const horizontal = state.direction === "row";
+    const width = mosaic.width;
+    const autoNext = state.autoNext;
+    const origin = state.anchorLine ?? line;
+    const reverse = currentLine => autoNext && (currentLine - origin) % 2 !== 0;
+    const place = (currentLine, offset) => reverse(currentLine) ? length - 1 - offset : offset;
+    return {
+      ordinal: line * length + place(line, position),
+      start: autoNext ? 0 : line * length,
+      end: (autoNext ? lines : line + 1) * length,
+      reversed: reverse(line),
+      indexAt(ordinal) {
+        const nextLine = Math.floor(ordinal / length);
+        const offset = place(nextLine, ordinal % length);
+        return horizontal ? nextLine * width + offset : offset * width + nextLine;
+      },
+    };
+  }
+
+  function anchorRoute() {
+    if (state.autoNext && state.anchorLine === null) state.anchorLine = linePosition().line;
+  }
+
+  function positionLabel(index) {
+    const { row, col } = coordinates(index);
+    return `Fila ${row + 1} · Columna ${col + 1}`;
+  }
+
+  function colorName(index) {
+    const { word } = colors[mosaic.cells[index]];
+    return word[0].toLocaleUpperCase("es-ES") + word.slice(1);
+  }
+
+  function paintMap() {
+    const { width, height, cells } = mosaic;
+    const canvas = $("art");
+    canvas.width = width;
+    canvas.height = height;
+    const image = mapContext.createImageData(width, height);
+    for (let index = 0; index < cells.length; index++) {
+      const rgb = colors[cells[index]].rgb;
+      if (!rgb) continue;
+      const done = isDone(index);
+      const offset = index * 4;
+      image.data[offset] = done ? rgb[0] * .59 + 130 * .41 : rgb[0];
+      image.data[offset + 1] = done ? rgb[1] * .59 + 199 * .41 : rgb[1];
+      image.data[offset + 2] = done ? rgb[2] * .59 + 150 * .41 : rgb[2];
+      image.data[offset + 3] = 255;
+    }
+    mapContext.putImageData(image, 0, 0);
+    $("map").style.setProperty("--aspect", width / height);
+    $("map-cursor").style.width = `${100 / width}%`;
+    $("map-cursor").style.height = `${100 / height}%`;
+    $("row").max = height;
+    $("column").max = width;
+    paintRuler($("horizontal-ruler"), width, "left");
+    paintRuler($("vertical-ruler"), height, "top");
+  }
+
+  function paintRuler(element, size, axis) {
+    const positions = new Set([0, ...[.25, .5, .75].map(fraction => Math.ceil(size * fraction) - 1), size - 1]);
+    element.replaceChildren(...Array.from(positions, position => {
+      const tick = document.createElement("span");
+      tick.textContent = position + 1;
+      tick.style[axis] = `${100 * (position + .5) / size}%`;
+      return tick;
+    }));
+  }
+
+  function paintLine() {
+    const horizontal = state.view === "row";
+    const { row, col } = coordinates(state.index);
+    const { step, position, length } = linePosition(state.index, state.view);
+    const base = state.index - step * position;
+    const line = $("line");
+    line.dataset.direction = state.view;
+    $("line-caption").textContent = horizontal ? `Fila ${row + 1}` : `Columna ${col + 1}`;
+    const count = Math.min(length, horizontal ? 11 : 9);
+    const first = Math.max(0, Math.min(position - Math.floor(count / 2), length - count));
+    const items = $("line-detail");
+    const focused = items.contains(document.activeElement) ? document.activeElement.dataset.index : null;
+    items.style.setProperty("--visible", count);
+
+    const buttons = [];
+    for (let spot = first; spot < first + count; spot++) {
+      const index = base + step * spot;
+      const pixel = colors[mosaic.cells[index]];
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "line-cell";
+      button.dataset.index = index;
+      button.dataset.current = String(state.index === index);
+      button.dataset.done = String(isDone(index));
+      button.setAttribute("aria-label", `${horizontal ? "Columna" : "Fila"} ${spot + 1}, ${pixel.word}`);
+      if (state.index === index) button.setAttribute("aria-current", "true");
+      const square = document.createElement("span");
+      square.className = "pixel-sample";
+      square.style.setProperty("--pixel", pixel.css);
+      button.append(square, String(spot + 1));
+      buttons.push(button);
+    }
+    items.replaceChildren(...buttons);
+    if (focused !== null) {
+      const keep = buttons.find(button => button.dataset.index === focused) || buttons.find(button => button.dataset.current === "true");
+      keep?.focus({ preventScroll: true });
+    }
+
+    const mini = $("line-art");
+    mini.width = horizontal ? length : 1;
+    mini.height = horizontal ? 1 : length;
+    for (let spot = 0; spot < length; spot++) {
+      lineContext.fillStyle = mapPixel(base + step * spot);
+      lineContext.fillRect(horizontal ? spot : 0, horizontal ? 0 : spot, 1, 1);
+    }
+    const cursor = $("line-cursor");
+    const start = `${100 * (position + .5) / length}%`;
+    const size = `${100 / length}%`;
+    cursor.style.cssText = horizontal ? `left:${start};width:${size}` : `top:${start};height:${size}`;
+  }
+
+  function paintSequence(path) {
+    const index = state.index;
+    $("sequence-swatch").style.setProperty("--pixel", colors[mosaic.cells[index]].css);
+    $("sequence-color").textContent = colorName(index);
+    $("sequence-position").textContent = positionLabel(index);
+
+    const upcoming = $("sequence-next");
+    const focused = upcoming.contains(document.activeElement) ? document.activeElement.dataset.index : null;
+    const buttons = [];
+    for (let ordinal = path.ordinal + 1; ordinal < Math.min(path.end, path.ordinal + 6); ordinal++) {
+      const next = path.indexAt(ordinal);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "sequence-cell";
+      button.dataset.index = next;
+      button.dataset.done = String(isDone(next));
+
+      const square = document.createElement("span");
+      square.className = "pixel-sample";
+      square.style.setProperty("--pixel", colors[mosaic.cells[next]].css);
+      const name = document.createElement("span");
+      name.className = "sequence-name";
+      name.textContent = colorName(next);
+      const position = document.createElement("span");
+      position.className = "sequence-coordinates";
+      position.textContent = positionLabel(next);
+      button.append(square, name, position);
+      buttons.push(button);
+    }
+    upcoming.replaceChildren(...buttons);
+    if (focused !== null) {
+      const keep = buttons.find(button => button.dataset.index === focused) || buttons[0] || $("play");
+      keep.focus({ preventScroll: true });
+    }
+    const end = $("sequence-end");
+    end.hidden = buttons.length > 0;
+    end.textContent = state.autoNext ? "Fin del recorrido" : "Fin de la línea";
+  }
+
+  function render() {
+    for (const element of inputs) element.disabled = !mosaic;
+    for (const id of ["play", "repeat", "previous", "next"]) $(id).disabled = !mosaic;
+    if (!mosaic) return;
+    const { row, col } = coordinates(state.index);
+    const path = traversal();
+    const pixel = colors[mosaic.cells[state.index]];
+    const showSequence = state.view === "sequence";
+    $("empty").hidden = true;
+    $("map").hidden = state.view !== "all";
+    $("line").hidden = state.view !== "row" && state.view !== "column";
+    $("sequence").hidden = !showSequence;
+    $("playback-title").textContent = showSequence ? "Reproducción" : "Bloque actual";
+    $("current-block").hidden = showSequence;
+    for (const button of routeButtons) button.setAttribute("aria-pressed", String(button.dataset.route === state.direction));
+    for (const button of viewButtons) button.setAttribute("aria-pressed", String(button.dataset.view === state.view));
+    $("artwork-title").textContent = mosaic.name;
+    $("dimensions").textContent = `${mosaic.width} columnas × ${mosaic.height} filas`;
+    $("open-example").hidden = mosaic.isExample;
+    $("auto-next").checked = state.autoNext;
+    $("audio-enabled").checked = !muted;
+    $("route-sense").textContent = state.direction === "row"
+      ? path.reversed ? "De derecha a izquierda" : "De izquierda a derecha"
+      : path.reversed ? "De abajo arriba" : "De arriba abajo";
+    if (!locationDirty) {
+      $("row").value = row + 1;
+      $("column").value = col + 1;
+    }
+    $("map-cursor").style.left = `${100 * (col + .5) / mosaic.width}%`;
+    $("map-cursor").style.top = `${100 * (row + .5) / mosaic.height}%`;
+    if (!$("line").hidden) paintLine();
+    if (showSequence) paintSequence(path);
+    $("swatch").style.setProperty("--swatch", pixel.css);
+    $("swatch").dataset.solid = String(Boolean(pixel.rgb));
+    $("color-name").textContent = colorName(state.index);
+    $("block-position").textContent = positionLabel(state.index);
+    $("playback-status").textContent = run
+      ? run.audible ? "Dictando" : "En marcha"
+      : routeFinished ? state.autoNext ? "Fin del recorrido" : "Línea completada" : "En pausa";
+    $("playback-status").dataset.active = String(Boolean(run));
+    $("play").dataset.playing = String(Boolean(run));
+    $("play-label").textContent = run ? "Pausar" : "Reproducir";
+    $("previous").disabled = path.ordinal === path.start;
+    const last = path.ordinal + 1 === path.end;
+    const nextLabel = last ? "Marcar último bloque" : "Marcar y avanzar";
+    $("next").title = nextLabel;
+    $("next").setAttribute("aria-label", nextLabel);
+    $("next").disabled = !run && last && routeFinished;
+    $("repeat").disabled = muted;
+    $("unmark").hidden = Boolean(run) || !isDone(state.index);
+    $("progress").max = mosaic.blocks;
+    $("progress").value = state.placed;
+    $("percent").textContent = percent.format(state.placed / mosaic.blocks);
+    $("count").textContent = `${number.format(state.placed)} de ${number.format(mosaic.blocks)} bloques`;
+  }
+
+  function mount(artwork) {
+    pause();
+    mosaic = artwork;
+    state = restoreState();
+    const { cells, ...metadata } = mosaic;
+    currentCached = storageSet("actual", { ...metadata, cells: encodeBytes(cells) });
+    locationDirty = false;
+    routeFinished = false;
+    $("interval").value = state.seconds;
+    paintMap();
+    render();
+    save();
+  }
+
+  async function importMosaic(file) {
+    const intent = ++loadIntent;
+    pause();
+    render();
+    notice($("file-status"), "Leyendo el mosaico…");
+    try {
+      if (file?.size > maxBytes) throw new Error("El archivo supera el límite de 32 MB.");
+      const bytes = file ? new Uint8Array(await file.arrayBuffer()) : decodeBytes(example);
+      const artwork = await load(bytes);
+      if (intent !== loadIntent) return;
+      mount({ ...artwork, name: file ? file.name.replace(/\.nbt$/i, "") : "Mosaico de ejemplo", isExample: !file });
+      notice($("file-status"), "");
+    } catch (error) {
+      if (intent === loadIntent) notice($("file-status"), error.message || "No se pudo leer el archivo NBT.", true);
+    }
+  }
+
+  function stopPreview() {
+    if (preview) {
+      preview.stop();
+      preview = null;
+    }
+  }
+
+  function playColor(index, at, interval = Infinity) {
+    const key = colors[mosaic.cells[index]].key;
+    if (!buffers.has(key)) {
+      const samples = decodeBytes(speech[key]);
+      const buffer = audio.createBuffer(1, samples.length, sampleRate);
+      const channel = buffer.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) channel[i] = (samples[i] - 128) / 128;
+      buffers.set(key, buffer);
+    }
+    const source = audio.createBufferSource();
+    source.buffer = buffers.get(key);
+    source.playbackRate.value = Math.max(1, source.buffer.duration / (interval - .08));
+    source.connect(audio.destination);
+    source.start(at);
+    return source;
+  }
+
+  const wallClock = () => performance.now() / 1000;
+  const audioClock = () => audio.currentTime;
+
+  function changeClock(current, now) {
+    const elapsed = current.now() - current.startTime;
+    current.now = now;
+    current.startTime = now() - elapsed;
+  }
+
+  function clearVoice(current) {
+    for (const source of current.sources) source.stop();
+    current.sources.clear();
+  }
+
+  function stopRun() {
+    const current = run;
+    if (!current) return;
+    run = null;
+    clearInterval(current.timer);
+    clearVoice(current);
+  }
+
+  function scheduleVoice(current, now) {
+    // Queue beyond the browser's background timer interval without retaining the whole mosaic in audio nodes.
+    const horizon = now + 75;
+    while (current.scheduled < current.count) {
+      const start = current.startTime + current.scheduled * current.seconds;
+      if (start > horizon) break;
+      const at = Math.max(start, now + .012);
+      const remaining = start + current.seconds - at;
+      if (remaining >= .35) {
+        const index = current.indexAt(current.first + current.scheduled);
+        const source = playColor(index, at, remaining);
+        current.sources.add(source);
+        source.onended = () => current.sources.delete(source);
+      }
+      current.scheduled++;
+    }
+  }
+
+  function tick() {
+    const current = run;
+    if (!current) return;
+    const now = current.now();
+    let elapsed = Math.floor((now - current.startTime) / current.seconds);
+    if (current.audible && elapsed > current.scheduled && current.scheduled < current.count) {
+      // If the tab was suspended past the queue, resume at the first unread block.
+      current.startTime = now + .065 - current.scheduled * current.seconds;
+      elapsed = current.scheduled;
+    }
+    const placed = Math.max(0, Math.min(current.count, elapsed));
+    if (placed !== current.placed) {
+      for (let i = current.placed; i < placed; i++) setDone(current.indexAt(current.first + i), true);
+      current.placed = placed;
+      state.index = current.indexAt(current.first + Math.min(placed, current.count - 1));
+      if (placed === current.count) {
+        routeFinished = true;
+        stopRun();
+      }
+      render();
+      save();
+    }
+    if (run && current.audible) scheduleVoice(current, now);
+  }
+
+  function pause() {
+    audioIntent++;
+    stopPreview();
+    tick();
+    stopRun();
+  }
+
+  async function withAudio(action) {
+    const intent = ++audioIntent;
+    stopPreview();
+    notice($("audio-status"), "");
+    try {
+      audio ??= new AudioContext();
+      await audio.resume();
+      if (intent === audioIntent && !muted) action();
+    } catch {
+      if (intent === audioIntent) {
+        notice($("audio-status"), "No se pudo iniciar el audio. Comprueba el sonido del navegador y vuelve a activar el dictado.", true);
+      }
+    }
+  }
+
+  function beginRun(audible) {
+    anchorRoute();
+    const { ordinal, end, indexAt } = traversal();
+    const now = audible ? audioClock : wallClock;
+    routeFinished = false;
+    run = {
+      now, audible, indexAt, first: ordinal, count: end - ordinal, seconds: state.seconds,
+      startTime: now() + .065, placed: 0, scheduled: 0, sources: new Set(), timer: setInterval(tick, 75),
+    };
+    tick();
+    render();
+    save();
+  }
+
+  function startPlayback() {
+    pause();
+    if (muted) beginRun(false);
+    else void withAudio(() => beginRun(true));
+  }
+
+  function move(index) {
+    pause();
+    state.index = index;
+    locationDirty = false;
+    routeFinished = false;
+    render();
+    save();
+  }
+
+  function goToLocation() {
+    if (!$("location").reportValidity()) return false;
+    const row = $("row").valueAsNumber - 1;
+    const col = $("column").valueAsNumber - 1;
+    move(row * mosaic.width + col);
+    return true;
+  }
+
+  function fraction(coordinate, start, size, length) {
+    return Math.max(0, Math.min(length - 1, Math.floor((coordinate - start) / size * length)));
+  }
+
+  $("open-file").addEventListener("click", () => $("file").click());
+  $("file").addEventListener("change", event => {
+    const [file] = event.target.files;
+    if (file) void importMosaic(file);
+    event.target.value = "";
+  });
+  $("open-example").addEventListener("click", () => void importMosaic(null));
+  $("location").addEventListener("input", () => { locationDirty = true; });
+  $("location").addEventListener("submit", event => {
+    event.preventDefault();
+    goToLocation();
+  });
+  $("interval").addEventListener("change", event => {
+    const input = event.target;
+    if (!canUseInterval(input.valueAsNumber) || !input.validity.valid) {
+      input.value = state.seconds;
+      notice($("audio-status"), "Introduce un intervalo entre 1 y 120 segundos, en pasos de 0,1.", true);
+      return;
+    }
+    const playing = Boolean(run);
+    pause();
+    state.seconds = input.valueAsNumber;
+    notice($("audio-status"), "");
+    render();
+    save();
+    if (playing) startPlayback();
+  });
+  $("auto-next").addEventListener("change", event => {
+    const enabled = event.target.checked;
+    const playing = Boolean(run);
+    pause();
+    state.autoNext = enabled;
+    state.anchorLine = null;
+    routeFinished = false;
+    render();
+    save();
+    if (playing) startPlayback();
+  });
+  $("audio-enabled").addEventListener("change", event => {
+    const nextMuted = !event.target.checked;
+    audioIntent++;
+    stopPreview();
+    notice($("audio-status"), "");
+    tick();
+    muted = nextMuted;
+    const current = run;
+    if (current && muted && current.audible) {
+      clearVoice(current);
+      changeClock(current, wallClock);
+      current.audible = false;
+    } else if (current && !muted && !current.audible) {
+      void withAudio(() => {
+        tick();
+        if (run !== current) return;
+        changeClock(current, audioClock);
+        current.audible = true;
+        current.scheduled = current.placed;
+        tick();
+        render();
+      });
+    } else if (!muted) {
+      void withAudio(() => {});
+    }
+    render();
+    storageSet("audio-muted", muted);
+  });
+  for (const button of routeButtons) button.addEventListener("click", () => {
+    if (state.direction === button.dataset.route) return;
+    pause();
+    state.direction = button.dataset.route;
+    state.anchorLine = null;
+    routeFinished = false;
+    render();
+    save();
+  });
+  for (const button of viewButtons) button.addEventListener("click", () => {
+    state.view = button.dataset.view;
+    render();
+    save();
+  });
+  $("image-plane").addEventListener("click", event => {
+    const rect = $("image-plane").getBoundingClientRect();
+    const col = fraction(event.clientX, rect.left, rect.width, mosaic.width);
+    const row = fraction(event.clientY, rect.top, rect.height, mosaic.height);
+    move(row * mosaic.width + col);
+  });
+  $("line-detail").addEventListener("click", event => {
+    const button = event.target.closest("button[data-index]");
+    if (button) move(Number(button.dataset.index));
+  });
+  $("line-overview").addEventListener("click", event => {
+    const rect = $("line-overview").getBoundingClientRect();
+    const { position, step, length } = linePosition(state.index, state.view);
+    const spot = state.view === "row"
+      ? fraction(event.clientX, rect.left, rect.width, length)
+      : fraction(event.clientY, rect.top, rect.height, length);
+    move(state.index + (spot - position) * step);
+  });
+  $("sequence-next").addEventListener("click", event => {
+    const button = event.target.closest("button[data-index]");
+    if (!button) return;
+    anchorRoute();
+    move(Number(button.dataset.index));
+  });
+  $("play").addEventListener("click", () => {
+    if (run) {
+      pause();
+      render();
+      save();
+    } else if (!locationDirty || goToLocation()) {
+      startPlayback();
+    }
+  });
+  $("repeat").addEventListener("click", () => {
+    if (run) {
+      startPlayback();
+      return;
+    }
+    void withAudio(() => {
+      const clip = playColor(state.index, audioClock() + .065);
+      preview = clip;
+      clip.onended = () => { if (preview === clip) preview = null; };
+    });
+  });
+  $("connect-shortcuts").addEventListener("click", () => {
+    if (!muted && !run && $("connect-shortcuts").dataset.connected !== "true") {
+      void withAudio(() => {});
+    }
+  });
+  $("previous").addEventListener("click", () => {
+    pause();
+    const { ordinal, start, indexAt } = traversal();
+    if (ordinal > start) {
+      anchorRoute();
+      move(indexAt(ordinal - 1));
+    } else {
+      render();
+    }
+  });
+  $("next").addEventListener("click", () => {
+    pause();
+    anchorRoute();
+    const { ordinal, end, indexAt } = traversal();
+    setDone(state.index, true);
+    if (ordinal + 1 < end) move(indexAt(ordinal + 1));
+    else {
+      routeFinished = true;
+      render();
+      save();
+    }
+  });
+  $("unmark").addEventListener("click", () => {
+    setDone(state.index, false);
+    routeFinished = false;
+    render();
+    save();
+  });
+
+  document.addEventListener("visibilitychange", tick);
+  window.addEventListener("focus", tick);
+  window.addEventListener("pagehide", () => { pause(); save(); });
+
+  const last = restoreMosaic(storageGet("actual"));
+  if (last) mount(last);
+  else {
+    render();
+    void importMosaic(null);
+  }
+})();

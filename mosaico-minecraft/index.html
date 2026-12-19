@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="es-ES">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101714">
+  <title>Guía de mosaicos · Minecraft</title>
+  <link rel="stylesheet" href="estilos.css">
+  <script defer src="recursos.js"></script>
+  <script defer src="nbt.js"></script>
+  <script defer src="guia.js"></script>
+  <script defer src="atajos.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <div><h1>Guía de mosaicos</h1><p>Minecraft</p></div>
+      </div>
+      <div class="file-actions">
+        <button id="open-example" class="button subtle" type="button" hidden>Ver ejemplo</button>
+        <button id="open-file" class="button primary" type="button"><span class="folder-icon" aria-hidden="true"></span>Abrir NBT</button>
+        <input id="file" type="file" accept=".nbt" hidden>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section id="shortcut-bridge" class="panel shortcut-bridge" aria-labelledby="shortcut-bridge-title" hidden>
+      <div>
+        <h2 id="shortcut-bridge-title">Atajos de Windows</h2>
+        <p id="shortcut-status" role="status">Actívalos antes de volver a Minecraft.</p>
+      </div>
+      <button id="connect-shortcuts" class="button neutral" type="button">Activar atajos</button>
+    </section>
+    <p id="file-status" class="notice" role="status" hidden></p>
+    <div class="layout" id="workspace">
+      <section class="panel artwork" aria-labelledby="artwork-title">
+        <header class="artwork-heading">
+          <div class="artwork-name">
+            <h2 id="artwork-title">Mosaico de ejemplo</h2>
+            <p id="dimensions">Cargando mosaico…</p>
+          </div>
+          <div class="segmented" id="view-options" role="group" aria-label="Vista del mosaico">
+            <button type="button" data-view="all" aria-pressed="true">Todo</button>
+            <button type="button" data-view="row" aria-pressed="false">Fila</button>
+            <button type="button" data-view="column" aria-pressed="false">Columna</button>
+            <button type="button" data-view="sequence" aria-pressed="false">Bloque actual</button>
+          </div>
+        </header>
+
+        <div class="stage">
+          <div class="empty-state" id="empty">Abre una estructura .nbt para ver el mosaico.</div>
+          <div id="map" class="map" hidden>
+            <div id="horizontal-ruler" class="horizontal-ruler" aria-hidden="true"></div>
+            <div id="vertical-ruler" class="vertical-ruler" aria-hidden="true"></div>
+            <div id="image-plane" class="image-plane">
+              <canvas id="art" role="img" aria-label="Imagen del mosaico"></canvas>
+              <span id="map-cursor" class="map-cursor" aria-hidden="true"></span>
+            </div>
+          </div>
+          <div id="line" class="line" hidden>
+            <p id="line-caption" class="line-caption"></p>
+            <div id="line-detail" class="line-detail"></div>
+            <div id="line-overview" class="line-overview" title="Saltar a un bloque de esta línea">
+              <canvas id="line-art" role="img" aria-label="Vista completa de la línea"></canvas>
+              <span id="line-cursor" aria-hidden="true"></span>
+            </div>
+          </div>
+          <div id="sequence" class="sequence" hidden>
+            <div class="sequence-current" aria-label="Bloque actual">
+              <span id="sequence-swatch" class="pixel-sample" aria-hidden="true"></span>
+              <div>
+                <p id="sequence-color" class="sequence-color"></p>
+                <p id="sequence-position" class="block-position"></p>
+              </div>
+            </div>
+            <div class="sequence-upcoming">
+              <h3>Siguientes</h3>
+              <div id="sequence-next" class="sequence-next"></div>
+              <p id="sequence-end" class="sequence-end" hidden></p>
+            </div>
+          </div>
+        </div>
+
+        <footer class="artwork-footer">
+          <div class="legend"><span><i class="legend-current"></i>Bloque actual</span><span><i class="legend-done"></i>Colocado</span></div>
+          <span class="map-tip">Pulsa un bloque para ir a él</span>
+        </footer>
+      </section>
+
+      <div class="sidebar">
+        <section class="panel settings" aria-labelledby="route-title">
+          <h2 id="route-title">Recorrido</h2>
+          <div class="segmented route-options" id="route-options" role="group" aria-label="Dirección del recorrido">
+            <button type="button" data-route="row" aria-pressed="true"><span aria-hidden="true">→</span> Por fila</button>
+            <button type="button" data-route="column" aria-pressed="false"><span aria-hidden="true">↓</span> Por columna</button>
+          </div>
+          <form id="location" class="location">
+            <label for="row">Fila
+              <input id="row" name="row" type="number" min="1" value="1" step="1" required>
+            </label>
+            <label for="column">Columna
+              <input id="column" name="column" type="number" min="1" value="1" step="1" required>
+            </label>
+            <button id="go" type="submit" class="button neutral">Ir al bloque</button>
+          </form>
+          <p class="origin">La fila 1 está arriba y la columna 1 a la izquierda.</p>
+          <label class="setting-toggle">
+            <span>Continuar en zigzag <small id="route-sense"></small></span>
+            <input id="auto-next" type="checkbox">
+          </label>
+          <div class="interval">
+            <label for="interval">Intervalo entre colores</label>
+            <div class="time-field">
+              <input id="interval" type="number" min="1" max="120" step="0.1" value="2" inputmode="decimal" aria-label="Segundos entre colores">
+              <span aria-hidden="true">s</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel playback" aria-labelledby="playback-title">
+          <div class="playback-heading">
+            <h2 id="playback-title">Bloque actual</h2>
+            <span id="playback-status" class="playback-status" role="status">En pausa</span>
+          </div>
+          <div class="current-block" id="current-block">
+            <div id="swatch" class="swatch"></div>
+            <div>
+              <p id="color-name" class="color-name">—</p>
+              <p id="block-position" class="block-position">Fila 1 · Columna 1</p>
+            </div>
+          </div>
+          <div class="transport">
+            <button id="previous" type="button" class="button neutral step-button" aria-label="Bloque anterior" title="Bloque anterior">←</button>
+            <button id="play" type="button" class="button primary play-button"><span class="play-icon" aria-hidden="true"></span><span id="play-label">Reproducir</span></button>
+            <button id="next" type="button" class="button neutral step-button" aria-label="Marcar y avanzar" title="Marcar y avanzar">→</button>
+          </div>
+          <div class="playback-extra">
+            <button id="repeat" type="button" class="button subtle repeat-button"><span aria-hidden="true">↻</span> Repetir color</button>
+            <button id="unmark" type="button" class="button subtle" hidden>Desmarcar</button>
+          </div>
+          <label class="setting-toggle audio-toggle">
+            <span>Audio del dictado</span>
+            <input id="audio-enabled" type="checkbox" checked>
+          </label>
+          <p id="audio-status" role="status" class="audio-status" hidden></p>
+        </section>
+
+        <section class="panel progress" aria-labelledby="progress-title">
+          <div class="progress-heading">
+            <h2 id="progress-title">Avance</h2>
+            <span id="percent" class="percent">0 %</span>
+          </div>
+          <progress id="progress" value="0" max="1" aria-labelledby="progress-title"></progress>
+          <div class="progress-footer">
+            <span id="count">0 bloques colocados</span>
+            <span id="save-status">Guardado en este navegador</span>
+          </div>
+        </section>
+
+        <details class="panel shortcut-keys" id="shortcut-keys">
+          <summary>Atajos de teclado</summary>
+          <dl>
+            <div><dt>Bloque anterior</dt><dd><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>F7</kbd></dd></div>
+            <div><dt>Pausar o reproducir</dt><dd><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>F8</kbd></dd></div>
+            <div><dt>Repetir color</dt><dd><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>F9</kbd></dd></div>
+            <div><dt>Marcar y avanzar</dt><dd><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>F10</kbd></dd></div>
+          </dl>
+          <p>Para usarlos desde Minecraft, abre la guía con el lanzador de Windows.</p>
+        </details>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
