@@ -12,6 +12,8 @@ El NBT se procesa en el navegador y cada perfil de navegador guarda su propio av
 
 **Continuar en zigzag** cambia de sentido al pasar a la siguiente línea. La vista **Progreso** muestra el mosaico formado por los bloques ya colocados. Puedes silenciar el dictado y seguir con el temporizador o avanzar a mano.
 
+Al avanzar a mano en zigzag, sigue la flecha resaltada. Durante el dictado, el audio avisa al terminar cada fila o columna y espera a que pulses **OK, continuar** o **Ctrl + Alt + F8**.
+
 En **Avance**, abre **Marcar filas o columnas** para registrar bloques ya colocados. Puedes indicar una línea o una selección como `2, 5-8, 12`. Usa **Desmarcar** para corregir una selección. El selector de la cabecera cambia entre los modos claro y oscuro.
 
 ## Usar los atajos desde Minecraft
@@ -23,7 +25,7 @@ Si ya tenías avance en otro navegador, usa **Copiar enlace de la guía** en el 
 | Teclas | Acción |
 |---|---|
 | Ctrl + Alt + F7 | Retroceder un bloque |
-| Ctrl + Alt + F8 | Pausar o reproducir |
+| Ctrl + Alt + F8 | Reproducir, pausar o confirmar |
 | Ctrl + Alt + F9 | Repetir el color |
 | Ctrl + Alt + F10 | Marcar el bloque y avanzar |
 

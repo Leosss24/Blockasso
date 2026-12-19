@@ -99,6 +99,7 @@
       view: ["all", "row", "column", "progress"].includes(view) ? view : "all",
       seconds: canUseInterval(saved.seconds) ? saved.seconds : 2,
       autoNext: saved.autoNext === true,
+      awaitingLine: saved.awaitingLine === true,
       anchorLine: Number.isInteger(saved.anchorLine) && saved.anchorLine >= 0 && saved.anchorLine < lineCount ? saved.anchorLine : null,
     };
   }
@@ -107,7 +108,7 @@
     if (!state) return;
     const saved = storageSet("avance:" + mosaic.key, {
       index: state.index, direction: state.direction, view: state.view, seconds: state.seconds, done: encodeBytes(state.done),
-      autoNext: state.autoNext, anchorLine: state.anchorLine,
+      autoNext: state.autoNext, anchorLine: state.anchorLine, awaitingLine: state.awaitingLine,
     });
     $("save-status").textContent = saved
       ? currentCached ? "Guardado en este navegador" : "Vuelve a abrir el NBT para retomar"
@@ -135,6 +136,10 @@
     const byte = index >> 3;
     state.done[byte] ^= 1 << (index & 7);
     state.placed += done ? 1 : -1;
+    if (!done && state.awaitingLine && index === state.index) {
+      state.awaitingLine = false;
+      stopPreview();
+    }
     return true;
   }
 
@@ -361,9 +366,9 @@
     }
     next.title = nextLabel;
     next.setAttribute("aria-label", nextLabel);
-    next.disabled = !run && last && routeFinished;
+    next.disabled = state.awaitingLine || (!run && last && routeFinished);
 
-    const mirror = horizontal && path.reversed;
+    const mirror = path.reversed;
     const first = mirror ? next : previous;
     if (transport.firstElementChild !== first) {
       const focused = document.activeElement;
@@ -413,10 +418,19 @@
     $("block-position").textContent = positionLabel(state.index);
     $("playback-status").textContent = run
       ? run.audible ? "Dictando" : "En marcha"
+      : state.awaitingLine ? "Esperando OK"
       : routeFinished ? state.autoNext ? "Fin del recorrido" : "Línea completada" : "En pausa";
     $("playback-status").dataset.active = String(Boolean(run));
+    $("playback-status").dataset.waiting = String(state.awaitingLine);
     $("play").dataset.playing = String(Boolean(run));
-    $("play-label").textContent = run ? "Pausar" : "Reproducir";
+    $("play-label").textContent = run ? "Pausar" : state.awaitingLine ? "OK, continuar" : "Reproducir";
+    $("line-confirmation").hidden = !state.awaitingLine;
+    if (state.awaitingLine) {
+      $("next-line-position").textContent = positionLabel(path.indexAt(path.ordinal + 1));
+      $("play").setAttribute("aria-describedby", "line-confirmation");
+    } else {
+      $("play").removeAttribute("aria-describedby");
+    }
     renderSteps(path);
     $("repeat").disabled = muted;
     $("unmark").hidden = Boolean(run) || !isDone(state.index);
@@ -430,6 +444,10 @@
     pause();
     mosaic = artwork;
     state = restoreState();
+    if (state.awaitingLine) {
+      const { ordinal, end, endOfLine } = traversal();
+      state.awaitingLine = endOfLine < end && ordinal + 1 === endOfLine;
+    }
     const { cells, ...metadata } = mosaic;
     currentCached = storageSet("actual", { ...metadata, cells: encodeBytes(cells) });
     locationDirty = false;
@@ -466,8 +484,7 @@
     }
   }
 
-  function playColor(index, at, interval = Infinity) {
-    const key = colors[mosaic.cells[index]].key;
+  function playClip(key, at, interval = Infinity) {
     if (!buffers.has(key)) {
       const samples = decodeBytes(speech[key]);
       const buffer = audio.createBuffer(1, samples.length, sampleRate);
@@ -481,6 +498,13 @@
     source.connect(audio.destination);
     source.start(at);
     return source;
+  }
+
+  function playPreview(key, at = audioClock() + .065) {
+    stopPreview();
+    const clip = playClip(key, at);
+    preview = clip;
+    clip.onended = () => { if (preview === clip) preview = null; };
   }
 
   const wallClock = () => performance.now() / 1000;
@@ -515,11 +539,17 @@
       const remaining = start + current.seconds - at;
       if (remaining >= .35) {
         const index = current.indexAt(current.first + current.scheduled);
-        const source = playColor(index, at, remaining);
+        const source = playClip(colors[mosaic.cells[index]].key, at, remaining);
         current.sources.add(source);
         source.onended = () => current.sources.delete(source);
       }
       current.scheduled++;
+    }
+    const lineEnd = current.startTime + current.count * current.seconds;
+    if (current.confirmAtEnd && !current.promptQueued && current.scheduled === current.count && lineEnd <= horizon) {
+      // Schedule the prompt on the audio clock as well, so it plays in a background tab.
+      playPreview("confirm_line", Math.max(lineEnd, now + .012));
+      current.promptQueued = true;
     }
   }
 
@@ -539,8 +569,10 @@
       current.placed = placed;
       state.index = current.indexAt(current.first + Math.min(placed, current.count - 1));
       if (placed === current.count) {
-        routeFinished = true;
+        state.awaitingLine = current.confirmAtEnd;
+        routeFinished = !state.awaitingLine;
         stopRun();
+        if (state.awaitingLine && !current.promptQueued) playPreview("confirm_line");
       }
       render();
       save();
@@ -550,8 +582,8 @@
 
   function pause() {
     audioIntent++;
-    stopPreview();
     tick();
+    stopPreview();
     stopRun();
   }
 
@@ -570,15 +602,23 @@
     }
   }
 
+  function limitRunToLine(current, path) {
+    const stop = current.audible ? path.endOfLine : path.end;
+    current.count = stop - current.first;
+    current.confirmAtEnd = stop < path.end;
+    current.promptQueued = false;
+  }
+
   function beginRun(audible) {
     anchorRoute();
-    const { ordinal, end, indexAt } = traversal();
+    const path = traversal();
     const now = audible ? audioClock : wallClock;
     routeFinished = false;
     run = {
-      now, audible, indexAt, first: ordinal, count: end - ordinal, seconds: state.seconds,
+      now, audible, indexAt: path.indexAt, first: path.ordinal, seconds: state.seconds,
       startTime: now() + .065, placed: 0, scheduled: 0, sources: new Set(), timer: setInterval(tick, 75),
     };
+    limitRunToLine(run, path);
     tick();
     render();
     save();
@@ -586,6 +626,7 @@
 
   function startPlayback() {
     pause();
+    if (state.awaitingLine) return;
     if (muted) beginRun(false);
     else void withAudio(() => beginRun(true));
   }
@@ -593,6 +634,7 @@
   function move(index) {
     pause();
     state.index = index;
+    state.awaitingLine = false;
     locationDirty = false;
     routeFinished = false;
     render();
@@ -644,6 +686,7 @@
     pause();
     state.autoNext = enabled;
     state.anchorLine = null;
+    state.awaitingLine = false;
     routeFinished = false;
     render();
     save();
@@ -652,15 +695,16 @@
   $("audio-enabled").addEventListener("change", event => {
     const nextMuted = !event.target.checked;
     audioIntent++;
-    stopPreview();
     notice($("audio-status"), "");
     tick();
+    stopPreview();
     muted = nextMuted;
     const current = run;
     if (current && muted && current.audible) {
       clearVoice(current);
       changeClock(current, wallClock);
       current.audible = false;
+      limitRunToLine(current, traversal());
     } else if (current && !muted && !current.audible) {
       void withAudio(() => {
         tick();
@@ -668,6 +712,7 @@
         changeClock(current, audioClock);
         current.audible = true;
         current.scheduled = current.placed;
+        limitRunToLine(current, traversal());
         tick();
         render();
       });
@@ -682,6 +727,7 @@
     pause();
     state.direction = button.dataset.route;
     state.anchorLine = null;
+    state.awaitingLine = false;
     routeFinished = false;
     render();
     save();
@@ -712,24 +758,28 @@
     move(state.index + (spot - position) * step);
   });
   $("play").addEventListener("click", () => {
+    const wasPlaying = Boolean(run);
+    tick();
     if (run) {
       pause();
       render();
       save();
-    } else if (!locationDirty || goToLocation()) {
-      startPlayback();
+      return;
     }
+    if (wasPlaying && !state.awaitingLine) return;
+    if (locationDirty && !goToLocation()) return;
+    if (state.awaitingLine) {
+      const { ordinal, indexAt } = traversal();
+      move(indexAt(ordinal + 1));
+    }
+    startPlayback();
   });
   $("repeat").addEventListener("click", () => {
     if (run) {
       startPlayback();
       return;
     }
-    void withAudio(() => {
-      const clip = playColor(state.index, audioClock() + .065);
-      preview = clip;
-      clip.onended = () => { if (preview === clip) preview = null; };
-    });
+    void withAudio(() => playPreview(colors[mosaic.cells[state.index]].key));
   });
   $("connect-shortcuts").addEventListener("click", () => {
     if (!muted && !run && $("connect-shortcuts").dataset.connected !== "true") {
