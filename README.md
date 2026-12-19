@@ -8,6 +8,8 @@ Abre `guia-de-mosaicos.html` en Chrome o Edge. Puedes cargar un NBT o probar el 
 
 **Continuar en zigzag** cambia de sentido al pasar a la siguiente línea. La vista **Bloque actual** muestra los cinco siguientes. Puedes silenciar el dictado y seguir con el temporizador o avanzar a mano.
 
+En **Avance**, abre **Marcar filas o columnas** para registrar bloques ya colocados. Puedes indicar una línea o una selección como `2, 5-8, 12`. Usa **Desmarcar** para corregir una selección. El selector de la cabecera cambia entre los modos claro y oscuro.
+
 ## Usar los atajos desde Minecraft
 
 En Windows, extrae el proyecto completo y ejecuta `Abrir guia con atajos.cmd`. En el navegador, pulsa **Activar atajos** antes de volver al juego. El lanzador se queda en el área de notificación de Windows. Desde su icono puedes volver a abrir la guía o cerrar los atajos.

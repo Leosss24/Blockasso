@@ -4,21 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101714">
-  <title>Guía de mosaicos · Minecraft</title>
+  <title>BLOCKASSO</title>
   <link rel="stylesheet" href="estilos.css">
   <script defer src="recursos.js"></script>
   <script defer src="nbt.js"></script>
   <script defer src="guia.js"></script>
   <script defer src="atajos.js"></script>
+  <script defer src="tema.js"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <div><h1>Guía de mosaicos</h1><p>Minecraft</p></div>
+        <h1><span id="brand-text">BLOCKASSO</span><canvas id="brand-art" aria-hidden="true" hidden></canvas></h1>
       </div>
       <div class="file-actions">
+        <button id="theme" class="button subtle theme-button" type="button" aria-label="Cambiar al modo claro" title="Cambiar al modo claro">
+          <span id="theme-icon" class="theme-icon" aria-hidden="true">☀</span>
+          <span id="theme-label">Claro</span>
+        </button>
         <button id="open-example" class="button subtle" type="button" hidden>Ver ejemplo</button>
         <button id="open-file" class="button primary" type="button"><span class="folder-icon" aria-hidden="true"></span>Abrir NBT</button>
         <input id="file" type="file" accept=".nbt" hidden>
@@ -158,6 +162,28 @@
             <span id="count">0 bloques colocados</span>
             <span id="save-status">Guardado en este navegador</span>
           </div>
+          <details class="bulk-progress">
+            <summary>Marcar filas o columnas</summary>
+            <form id="bulk-progress">
+              <div class="bulk-fields">
+                <label for="bulk-axis">Selección
+                  <select id="bulk-axis">
+                    <option value="row">Filas</option>
+                    <option value="column">Columnas</option>
+                  </select>
+                </label>
+                <label for="bulk-lines">Números o rangos
+                  <input id="bulk-lines" type="text" placeholder="1, 4-8" aria-describedby="bulk-hint" autocomplete="off" spellcheck="false" required>
+                </label>
+              </div>
+              <p id="bulk-hint" class="bulk-hint"></p>
+              <div class="bulk-actions">
+                <button id="bulk-mark" type="submit" class="button neutral" value="mark">Marcar como hechas</button>
+                <button id="bulk-unmark" type="submit" class="button subtle" value="unmark">Desmarcar</button>
+              </div>
+              <p id="bulk-status" class="bulk-status" role="status" hidden></p>
+            </form>
+          </details>
         </section>
 
         <details class="panel shortcut-keys" id="shortcut-keys">

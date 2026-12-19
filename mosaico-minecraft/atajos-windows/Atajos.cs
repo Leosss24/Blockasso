@@ -27,7 +27,7 @@ namespace GuiaDeMosaicos
             {
                 if (!primero)
                 {
-                    MessageBox.Show("Los atajos ya están en el área de notificación de Windows. Abre la guía desde su icono.", "Guía de mosaicos");
+                    MessageBox.Show("Los atajos ya están en el área de notificación de Windows. Abre Blockasso desde su icono.", "BLOCKASSO");
                     return;
                 }
 
@@ -42,7 +42,7 @@ namespace GuiaDeMosaicos
                     menu.Items.Add("Copiar enlace de la guía", null, (s, e) => Clipboard.SetText(enlace));
                     menu.Items.Add("Cerrar atajos", null, (s, e) => Application.ExitThread());
                     icono.Icon = SystemIcons.Application;
-                    icono.Text = "Atajos · Guía de mosaicos";
+                    icono.Text = "Atajos · BLOCKASSO";
                     icono.ContextMenuStrip = menu;
                     icono.DoubleClick += (s, e) => AbrirGuia(enlace);
                     icono.Visible = true;
@@ -76,7 +76,7 @@ namespace GuiaDeMosaicos
             catch (Win32Exception)
             {
                 Clipboard.SetText(enlace);
-                MessageBox.Show("Abre el enlace copiado en Chrome o Edge para conectar los atajos.", "Guía de mosaicos");
+                MessageBox.Show("Abre el enlace copiado en Chrome o Edge para conectar los atajos.", "BLOCKASSO");
             }
         }
 
@@ -103,7 +103,7 @@ namespace GuiaDeMosaicos
         public TeclasGlobales(Action<string> enviar)
         {
             this.enviar = enviar;
-            CreateHandle(new CreateParams { Caption = "Guía de mosaicos · atajos" });
+            CreateHandle(new CreateParams { Caption = "BLOCKASSO · atajos" });
             try
             {
                 for (int id = 0; id < Acciones.Length; id++)
@@ -165,7 +165,7 @@ namespace GuiaDeMosaicos
             puerto.Start();
             Codigo = ((IPEndPoint)puerto.LocalEndpoint).Port.ToString(CultureInfo.InvariantCulture) + "." + token;
             pulso = new System.Threading.Timer(_ => Publicar(": pulso\n\n"), null, 15000, 15000);
-            new Thread(Escuchar) { IsBackground = true, Name = "Guía de mosaicos · puente local" }.Start();
+            new Thread(Escuchar) { IsBackground = true, Name = "BLOCKASSO · puente local" }.Start();
         }
 
         private void Escuchar()

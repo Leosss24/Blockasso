@@ -11,7 +11,12 @@
   const viewButtons = [...document.querySelectorAll("[data-view]")];
   const mapContext = $("art").getContext("2d");
   const lineContext = $("line-art").getContext("2d");
-  const inputs = [$("row"), $("column"), $("go"), $("interval"), $("auto-next"), $("audio-enabled"), ...routeButtons, ...viewButtons];
+  const bulkAxis = $("bulk-axis");
+  const bulkLines = $("bulk-lines");
+  const inputs = [
+    $("row"), $("column"), $("go"), $("interval"), $("auto-next"), $("audio-enabled"),
+    bulkAxis, bulkLines, $("bulk-mark"), $("bulk-unmark"), ...routeButtons, ...viewButtons,
+  ];
   const minInterval = Number($("interval").min);
   const maxInterval = Number($("interval").max);
   const buffers = new Map();
@@ -123,11 +128,16 @@
     return `rgb(${pixel.rgb.map((value, channel) => Math.round(value * .59 + tint[channel] * .41)).join(" ")})`;
   }
 
-  function setDone(index, done) {
-    if (!mosaic.cells[index] || isDone(index) === done) return;
+  function updateDone(index, done) {
+    if (!mosaic.cells[index] || isDone(index) === done) return false;
     const byte = index >> 3;
     state.done[byte] ^= 1 << (index & 7);
     state.placed += done ? 1 : -1;
+    return true;
+  }
+
+  function setDone(index, done) {
+    if (!updateDone(index, done)) return;
     const { row, col } = coordinates(index);
     mapContext.fillStyle = mapPixel(index);
     mapContext.fillRect(col, row, 1, 1);
@@ -138,6 +148,65 @@
     return direction === "row"
       ? { line: row, position: col, length: mosaic.width, lines: mosaic.height, step: 1 }
       : { line: col, position: row, length: mosaic.height, lines: mosaic.width, step: mosaic.width };
+  }
+
+  function selectedLines(value, lineCount) {
+    const selection = new Uint8Array(lineCount);
+    for (const piece of value.split(",")) {
+      const bounds = /^\s*(\d+)(?:\s*[-–—]\s*(\d+))?\s*$/.exec(piece);
+      if (!bounds) throw new Error("Escribe números o rangos separados por comas, por ejemplo 1, 4-8.");
+      const first = Number(bounds[1]);
+      const last = Number(bounds[2] ?? bounds[1]);
+      if (first < 1 || last < first || last > lineCount) {
+        throw new Error(`Selecciona números del 1 al ${lineCount} y escribe los rangos de menor a mayor.`);
+      }
+      selection.fill(1, first - 1, last);
+    }
+    return selection;
+  }
+
+  function resetBulkFeedback() {
+    bulkLines.removeAttribute("aria-invalid");
+    notice($("bulk-status"), "");
+  }
+
+  function refreshBulkHint() {
+    const { lines } = linePosition(state.index, bulkAxis.value);
+    $("bulk-hint").textContent = `Del 1 al ${lines}. Puedes combinar números y rangos con comas.`;
+    resetBulkFeedback();
+  }
+
+  function setBulkDone(done) {
+    const { length, lines, step } = linePosition(state.index, bulkAxis.value);
+    let selection;
+    try {
+      selection = selectedLines(bulkLines.value, lines);
+    } catch (error) {
+      bulkLines.setAttribute("aria-invalid", "true");
+      notice($("bulk-status"), error.message, true);
+      bulkLines.focus();
+      return;
+    }
+
+    const stride = bulkAxis.value === "row" ? mosaic.width : 1;
+    let changed = 0;
+    for (let line = 0; line < selection.length; line++) {
+      if (!selection[line]) continue;
+      const end = line * stride + length * step;
+      for (let index = line * stride; index < end; index += step) {
+        if (updateDone(index, done)) changed++;
+      }
+    }
+    if (changed) {
+      if (!done && !isDone(state.index)) routeFinished = false;
+      paintMap();
+      render();
+      save();
+    }
+    bulkLines.removeAttribute("aria-invalid");
+    const action = done ? "marcado" : "desmarcado";
+    const message = changed === 1 ? `1 bloque ${action}.` : `${number.format(changed)} bloques ${action}s.`;
+    notice($("bulk-status"), message);
   }
 
   function traversal() {
@@ -366,6 +435,8 @@
     locationDirty = false;
     routeFinished = false;
     $("interval").value = state.seconds;
+    $("bulk-progress").reset();
+    refreshBulkHint();
     paintMap();
     render();
     save();
@@ -696,6 +767,12 @@
     routeFinished = false;
     render();
     save();
+  });
+  bulkAxis.addEventListener("change", refreshBulkHint);
+  bulkLines.addEventListener("input", resetBulkFeedback);
+  $("bulk-progress").addEventListener("submit", event => {
+    event.preventDefault();
+    setBulkDone(event.submitter?.value !== "unmark");
   });
 
   document.addEventListener("visibilitychange", tick);

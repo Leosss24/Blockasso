@@ -4,51 +4,115 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101714">
-  <title>Guía de mosaicos · Minecraft</title>
+  <title>BLOCKASSO</title>
   <style>
 :root {
   color-scheme: dark;
   --background: #101714;
+  --topbar: #141d18;
   --panel: #18221e;
   --input: #111a16;
   --border: #2e3b34;
+  --control: #24312a;
+  --control-border: #3a4b41;
+  --control-hover: #314238;
+  --selected: #314337;
+  --selected-text: #e8f4e3;
   --text: #edf2eb;
   --muted: #9aada2;
   --accent: #c4eea8;
   --accent-strong: #dbfac7;
+  --accent-text: #17241a;
+  --emphasis: #c4eea8;
+  --focus: #dbfac7;
   --highlight: #f7dd8b;
   --placed: #82c796;
+  --track: #2c3c32;
+  --warning: #f2c78c;
+  --grid: #23312872;
+  --checker-base: #202b25;
+  --checker-square: #2c3a31;
+  --pixel-border: #ffffff36;
+  --map-shadow: #0005;
+  --cursor-halo: #111814bf;
+  --switch: #35473d;
+  --switch-border: #53665b;
+  --switch-knob: #b6c3ba;
+  --switch-on: #40623d;
+  --switch-on-border: #779e6c;
+  --logo-depth: #365041;
+  --logo-edge: #719173;
+  --logo-face: #d3e2cf;
+  --logo-light: #edf5e6;
   font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --background: #eef1e8;
+  --topbar: #f9fbf4;
+  --panel: #fcfdf8;
+  --input: #f1f4ec;
+  --border: #d5ded2;
+  --control: #e7eee3;
+  --control-border: #c1d0c0;
+  --control-hover: #dce8d9;
+  --selected: #d7e7d4;
+  --selected-text: #203d2a;
+  --text: #22342a;
+  --muted: #4b6254;
+  --accent: #2d623d;
+  --accent-strong: #234f31;
+  --accent-text: #f5fcf1;
+  --emphasis: #315d3b;
+  --focus: #376344;
+  --highlight: #935b13;
+  --placed: #52865e;
+  --track: #dbe5d8;
+  --warning: #8d461c;
+  --grid: #c3d0c077;
+  --checker-base: #e4e9de;
+  --checker-square: #d4dfd1;
+  --pixel-border: #2a47384a;
+  --map-shadow: #324c322d;
+  --cursor-halo: #fffae5d9;
+  --switch: #d9e3d8;
+  --switch-border: #91a493;
+  --switch-knob: #65796b;
+  --switch-on: #3d724a;
+  --switch-on-border: #366441;
+  --logo-depth: #acc3a8;
+  --logo-edge: #718e74;
+  --logo-face: #2d553b;
+  --logo-light: #3a6849;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 body { margin: 0; min-width: 310px; background: var(--background); color: var(--text); }
 h1, h2, p { margin: 0; }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .44; }
-:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 
-.topbar { background: #141d18; border-bottom: 1px solid var(--border); }
+.topbar { background: var(--topbar); border-bottom: 1px solid var(--border); }
 .topbar-inner, .workspace { width: min(100% - 72px, 1330px); margin-inline: auto; }
 .topbar-inner { min-height: 82px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.brand, .file-actions { display: flex; align-items: center; gap: 13px; }
-.brand h1 { font-size: 19px; font-weight: 720; line-height: 1.24; letter-spacing: -.025em; }
-.brand p { color: var(--muted); font-size: 12px; margin-top: 3px; }
-.brand-mark { width: 40px; height: 40px; background: #2a3d2c; border-radius: 10px; display: grid; grid-template: repeat(2, 8px) / repeat(2, 8px); gap: 3px; place-content: center; flex: none; }
-.brand-mark i { background: var(--accent); border-radius: 1px; }
-.brand-mark i:nth-child(2) { background: #70a678; }
-.brand-mark i:nth-child(3) { background: #94ca8a; }
-.brand-mark i:nth-child(4) { background: #e4f6c5; }
+.file-actions { display: flex; align-items: center; gap: 13px; }
+.brand h1 { font: 800 24px/1 ui-monospace, Consolas, monospace; }
+.brand canvas { display: block; width: 219px; height: 30px; image-rendering: pixelated; }
 
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid transparent; border-radius: 8px; font-weight: 650; font-size: 14px; color: var(--text); white-space: nowrap; }
-.primary { background: var(--accent); color: #17241a; }
+.primary { background: var(--accent); color: var(--accent-text); }
 .primary:hover:not(:disabled) { background: var(--accent-strong); }
-.neutral { background: #24312a; border-color: #3a4b41; }
-.neutral:hover:not(:disabled) { background: #314238; }
+.neutral { background: var(--control); border-color: var(--control-border); }
+.neutral:hover:not(:disabled) { background: var(--control-hover); }
 .subtle { background: transparent; color: var(--muted); padding-inline: 8px; }
-.subtle:hover:not(:disabled) { background: #26352c; color: var(--text); }
+.subtle:hover:not(:disabled) { background: var(--control); color: var(--text); }
+.theme-button { min-width: 85px; }
+.theme-icon { display: grid; place-items: center; width: 18px; height: 20px; font: 19px/1 "Segoe UI Symbol", sans-serif; }
 .folder-icon { position: relative; width: 15px; height: 10px; margin-top: 3px; border: 1.5px solid currentColor; border-radius: 2px; }
 .folder-icon::before { content: ""; position: absolute; width: 7px; height: 4px; top: -4px; left: -1.5px; border: 1.5px solid currentColor; border-bottom: 0; border-radius: 2px 2px 0 0; }
 
@@ -64,7 +128,7 @@ button:disabled { cursor: default; opacity: .44; }
 .segmented { display: inline-flex; gap: 3px; flex: none; padding: 3px; background: var(--input); border: 1px solid var(--border); border-radius: 9px; }
 .segmented button { border: 0; border-radius: 6px; background: transparent; color: var(--muted); min-height: 31px; padding: 0 12px; font-weight: 620; font-size: 13px; }
 .segmented button:hover { color: var(--text); }
-.segmented button[aria-pressed="true"] { background: #314337; color: #e8f4e3; box-shadow: 0 1px 3px #0004; }
+.segmented button[aria-pressed="true"] { background: var(--selected); color: var(--selected-text); }
 .route-options { display: flex; margin-top: 17px; }
 .route-options button { flex: 1; min-height: 34px; }
 .route-options button span { margin-right: 4px; font-size: 16px; line-height: 1; }
@@ -75,8 +139,8 @@ button:disabled { cursor: default; opacity: .44; }
   display: grid;
   place-items: center;
   padding: 38px 35px 36px 39px;
-  background-color: #111a16;
-  background-image: linear-gradient(#23312872 1px, transparent 1px), linear-gradient(90deg, #23312872 1px, transparent 1px);
+  background-color: var(--input);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
   background-size: 24px 24px;
   background-position: center;
   border-block: 1px solid var(--border);
@@ -87,11 +151,11 @@ button:disabled { cursor: default; opacity: .44; }
   width: min(100%, calc(clamp(370px, 65svh, 636px) * var(--aspect) - var(--stage-inset) * var(--aspect)));
   margin: 12px 0 0 14px;
 }
-.image-plane { position: relative; aspect-ratio: var(--aspect); outline: 1px solid #ffffff36; box-shadow: 0 8px 26px #0005; cursor: crosshair; }
+.image-plane { position: relative; aspect-ratio: var(--aspect); outline: 1px solid var(--pixel-border); box-shadow: 0 8px 26px var(--map-shadow); cursor: crosshair; }
 .image-plane canvas, .line-overview canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 .image-plane, .line-overview, .pixel-sample, .swatch {
-  background-color: #202b25;
-  background-image: repeating-conic-gradient(#2c3a31 0% 25%, transparent 0% 50%);
+  background-color: var(--checker-base);
+  background-image: repeating-conic-gradient(var(--checker-square) 0% 25%, transparent 0% 50%);
   background-size: 12px 12px;
 }
 .horizontal-ruler, .vertical-ruler { position: absolute; color: var(--muted); font: 10px ui-monospace, Consolas, monospace; pointer-events: none; }
@@ -105,7 +169,7 @@ button:disabled { cursor: default; opacity: .44; }
   min-width: 8px;
   min-height: 8px;
   outline: 2px solid var(--highlight);
-  box-shadow: 0 0 0 4px #111814bf;
+  box-shadow: 0 0 0 4px var(--cursor-halo);
   pointer-events: none;
 }
 
@@ -113,13 +177,13 @@ button:disabled { cursor: default; opacity: .44; }
 .line-caption { font-size: 15px; font-weight: 660; text-align: center; }
 .line-detail { display: grid; grid-template-columns: repeat(var(--visible), minmax(0, 1fr)); gap: 4px; }
 .line-cell { min-width: 0; display: grid; justify-items: center; gap: 7px; background: transparent; border: 0; color: var(--muted); padding: 3px; font: 11px ui-monospace, Consolas, monospace; }
-.pixel-sample { position: relative; width: 100%; aspect-ratio: 1; outline: 1px solid #ffffff22; }
+.pixel-sample { position: relative; width: 100%; aspect-ratio: 1; outline: 1px solid var(--pixel-border); }
 .pixel-sample::before { position: absolute; content: ""; inset: 0; background-color: var(--pixel, transparent); }
 .line-cell[data-current="true"] .pixel-sample { outline: 2px solid var(--highlight); }
 .line-cell[data-current="true"] { color: var(--highlight); }
 .line-cell[data-done="true"] .pixel-sample::after, .sequence-cell[data-done="true"] .pixel-sample::after { position: absolute; bottom: 1px; right: 3px; content: "✓"; color: #fff; text-shadow: 0 1px 3px #000, 0 0 3px #000; }
 .line-cell:hover { color: var(--text); }
-.line-overview { position: relative; height: 18px; cursor: crosshair; outline: 1px solid #ffffff36; }
+.line-overview { position: relative; height: 18px; cursor: crosshair; outline: 1px solid var(--pixel-border); }
 .line-overview canvas { position: absolute; inset: 0; }
 .line-overview > span { position: absolute; inset-block: 0; min-width: 3px; transform: translateX(-50%); outline: 1px solid var(--highlight); pointer-events: none; }
 .line[data-direction="column"] { width: auto; grid-template-columns: auto 21px; gap: 12px 24px; }
@@ -138,7 +202,7 @@ button:disabled { cursor: default; opacity: .44; }
 .sequence-upcoming h3 { margin: 0 0 11px; font-size: 14px; font-weight: 670; }
 .sequence-next { display: grid; grid-template-columns: repeat(auto-fit, minmax(94px, 1fr)); gap: 8px; }
 .sequence-cell { display: grid; align-content: start; gap: 7px; min-width: 0; padding: 8px; background: var(--panel); color: var(--text); text-align: left; border: 1px solid var(--border); border-radius: 8px; }
-.sequence-cell:hover { background: #24342a; border-color: #506357; }
+.sequence-cell:hover { background: var(--control); border-color: var(--control-border); }
 .sequence-cell .pixel-sample { height: 34px; aspect-ratio: auto; overflow: hidden; border-radius: 3px; }
 .sequence-cell .sequence-name { font-size: 12px; font-weight: 640; }
 .sequence-cell .sequence-coordinates, .sequence-end { color: var(--muted); font-size: 11px; }
@@ -156,16 +220,16 @@ button:disabled { cursor: default; opacity: .44; }
 .sidebar h2 { font-size: 16px; font-weight: 690; letter-spacing: -.015em; }
 .location { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 9px; margin-top: 17px; }
 .location label { min-width: 0; font-size: 12px; color: var(--muted); }
-input[type="number"] { display: block; width: 100%; min-width: 0; min-height: 39px; appearance: auto; padding: 6px 9px; background: var(--input); border: 1px solid #3a4b41; border-radius: 7px; color: var(--text); font-variant-numeric: tabular-nums; }
+input[type="number"], .bulk-fields :is(input, select) { display: block; width: 100%; min-width: 0; min-height: 39px; appearance: auto; padding: 6px 9px; background: var(--input); border: 1px solid var(--control-border); border-radius: 7px; color: var(--text); font-variant-numeric: tabular-nums; }
 .location input { margin-top: 5px; font-size: 15px; }
 .location .button { min-height: 39px; font-size: 13px; padding-inline: 10px; }
 .origin { font-size: 12px; color: var(--muted); margin-top: 10px; }
 .setting-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 13px; border-top: 1px solid var(--border); font-size: 13px; font-weight: 610; cursor: pointer; }
 .setting-toggle small { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; font-weight: 400; }
-.setting-toggle input { appearance: none; flex: none; display: grid; align-items: center; width: 34px; height: 20px; margin: 0; padding-inline: 3px; background: #35473d; border: 1px solid #53665b; border-radius: 20px; cursor: pointer; }
-.setting-toggle input::before { content: ""; width: 12px; height: 12px; background: #b6c3ba; border-radius: 50%; }
-.setting-toggle input:checked { background: #40623d; border-color: #779e6c; }
-.setting-toggle input:checked::before { transform: translateX(13px); background: var(--accent); }
+.setting-toggle input { appearance: none; flex: none; display: grid; align-items: center; width: 34px; height: 20px; margin: 0; padding-inline: 3px; background: var(--switch); border: 1px solid var(--switch-border); border-radius: 20px; cursor: pointer; }
+.setting-toggle input::before { content: ""; width: 12px; height: 12px; background: var(--switch-knob); border-radius: 50%; }
+.setting-toggle input:checked { background: var(--switch-on); border-color: var(--switch-on-border); }
+.setting-toggle input:checked::before { transform: translateX(13px); background: #d6efc8; }
 .setting-toggle input:disabled { opacity: .44; cursor: default; }
 .audio-toggle { margin-top: 12px; }
 .interval { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
@@ -175,11 +239,11 @@ input[type="number"] { display: block; width: 100%; min-width: 0; min-height: 39
 
 .playback-heading, .progress-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .playback-status { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; white-space: nowrap; }
-.playback-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #8c9c92; }
-.playback-status[data-active="true"] { color: var(--accent); }
+.playback-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+.playback-status[data-active="true"] { color: var(--emphasis); }
 .playback-status[data-active="true"]::before { background: var(--placed); }
 .current-block { display: flex; gap: 12px; align-items: center; padding: 12px; margin-top: 15px; min-height: 75px; background: var(--input); border: 1px solid var(--border); border-radius: 9px; }
-.swatch { width: 43px; height: 43px; flex: none; border: 1px solid #ffffff32; border-radius: 6px; }
+.swatch { width: 43px; height: 43px; flex: none; border: 1px solid var(--pixel-border); border-radius: 6px; }
 .swatch[data-solid="true"] { background: var(--swatch); }
 .color-name { font-size: 22px; font-weight: 710; line-height: 1.13; letter-spacing: -.025em; }
 .block-position { color: var(--muted); font-size: 12px; margin-top: 4px; font-variant-numeric: tabular-nums; }
@@ -191,16 +255,28 @@ input[type="number"] { display: block; width: 100%; min-width: 0; min-height: 39
 .playback-extra { display: flex; justify-content: space-between; gap: 5px; margin: 6px -5px -5px; }
 .playback-extra button { min-height: 31px; font-size: 12px; }
 .repeat-button span { font-size: 18px; line-height: 1; }
-.audio-status { color: #f2c78c; font-size: 12px; margin-top: 10px; }
+.audio-status { color: var(--warning); font-size: 12px; margin-top: 10px; }
 
-.percent { color: var(--accent); font-size: 14px; font-variant-numeric: tabular-nums; font-weight: 690; }
-progress { display: block; appearance: none; width: 100%; height: 6px; overflow: hidden; margin: 13px 0 10px; border: 0; border-radius: 20px; background: #2c3c32; accent-color: var(--placed); }
-progress::-webkit-progress-bar { background: #2c3c32; }
+.percent { color: var(--emphasis); font-size: 14px; font-variant-numeric: tabular-nums; font-weight: 690; }
+progress { display: block; appearance: none; width: 100%; height: 6px; overflow: hidden; margin: 13px 0 10px; border: 0; border-radius: 20px; background: var(--track); accent-color: var(--placed); }
+progress::-webkit-progress-bar { background: var(--track); }
 progress::-webkit-progress-value { background: var(--placed); }
 progress::-moz-progress-bar { background: var(--placed); }
 .progress-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 10px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bulk-progress { border-top: 1px solid var(--border); margin-top: 13px; padding-top: 12px; }
+.bulk-progress summary { cursor: pointer; font-size: 13px; font-weight: 650; }
+.bulk-fields { display: grid; grid-template-columns: minmax(84px, .7fr) minmax(0, 1.3fr); gap: 9px; margin-top: 12px; }
+.bulk-fields label { min-width: 0; color: var(--muted); font-size: 12px; }
+.bulk-fields :is(input, select) { margin-top: 5px; font-size: 14px; }
+.bulk-fields input::placeholder { color: var(--muted); opacity: .86; }
+.bulk-fields input[aria-invalid="true"] { border-color: var(--warning); }
+.bulk-hint, .bulk-status { color: var(--muted); font-size: 12px; margin-top: 8px; }
+.bulk-status[data-error="true"] { color: var(--warning); }
+.bulk-status[data-error="false"] { color: var(--emphasis); }
+.bulk-actions { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 10px; }
+.bulk-actions .button { min-height: 34px; font-size: 12px; }
 .notice { border: 1px solid var(--border); background: var(--panel); padding: 12px 16px; margin-bottom: 15px; border-radius: 9px; color: var(--muted); font-size: 14px; }
-.notice[data-error="true"] { color: #f2c78c; }
+.notice[data-error="true"] { color: var(--warning); }
 
 .shortcut-bridge { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 19px; margin-bottom: 15px; }
 .shortcut-bridge h2 { font-size: 15px; }
@@ -228,16 +304,18 @@ progress::-moz-progress-bar { background: var(--placed); }
   .sequence { gap: 21px; }
   .workspace { padding-block: 18px 26px; }
   .topbar-inner { min-height: 68px; }
+  .brand canvas { width: 146px; height: 20px; }
   .artwork-heading, .artwork-footer { padding-inline: 16px; }
 }
 
 @media (max-width: 420px) {
   .topbar-inner, .workspace { width: calc(100% - 26px); }
-  .brand { gap: 8px; }
+  .topbar-inner { flex-wrap: wrap; gap: 2px 9px; padding-block: 7px; }
   .brand h1 { font-size: 16px; }
-  .brand-mark { width: 33px; height: 33px; }
-  .file-actions { gap: 4px; }
+  .file-actions { gap: 4px; margin-inline-start: auto; }
   .file-actions button { padding-inline: 8px; font-size: 12px; gap: 5px; }
+  .theme-button { min-width: 33px; }
+  #theme-label { display: none; }
   .file-actions .folder-icon { display: none; }
   .artwork-name h2 { font-size: 18px; }
   #view-options button { padding-inline: 8px; }
@@ -249,10 +327,13 @@ progress::-moz-progress-bar { background: var(--placed); }
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <div><h1>Guía de mosaicos</h1><p>Minecraft</p></div>
+        <h1><span id="brand-text">BLOCKASSO</span><canvas id="brand-art" aria-hidden="true" hidden></canvas></h1>
       </div>
       <div class="file-actions">
+        <button id="theme" class="button subtle theme-button" type="button" aria-label="Cambiar al modo claro" title="Cambiar al modo claro">
+          <span id="theme-icon" class="theme-icon" aria-hidden="true">☀</span>
+          <span id="theme-label">Claro</span>
+        </button>
         <button id="open-example" class="button subtle" type="button" hidden>Ver ejemplo</button>
         <button id="open-file" class="button primary" type="button"><span class="folder-icon" aria-hidden="true"></span>Abrir NBT</button>
         <input id="file" type="file" accept=".nbt" hidden>
@@ -392,6 +473,28 @@ progress::-moz-progress-bar { background: var(--placed); }
             <span id="count">0 bloques colocados</span>
             <span id="save-status">Guardado en este navegador</span>
           </div>
+          <details class="bulk-progress">
+            <summary>Marcar filas o columnas</summary>
+            <form id="bulk-progress">
+              <div class="bulk-fields">
+                <label for="bulk-axis">Selección
+                  <select id="bulk-axis">
+                    <option value="row">Filas</option>
+                    <option value="column">Columnas</option>
+                  </select>
+                </label>
+                <label for="bulk-lines">Números o rangos
+                  <input id="bulk-lines" type="text" placeholder="1, 4-8" aria-describedby="bulk-hint" autocomplete="off" spellcheck="false" required>
+                </label>
+              </div>
+              <p id="bulk-hint" class="bulk-hint"></p>
+              <div class="bulk-actions">
+                <button id="bulk-mark" type="submit" class="button neutral" value="mark">Marcar como hechas</button>
+                <button id="bulk-unmark" type="submit" class="button subtle" value="unmark">Desmarcar</button>
+              </div>
+              <p id="bulk-status" class="bulk-status" role="status" hidden></p>
+            </form>
+          </details>
         </section>
 
         <details class="panel shortcut-keys" id="shortcut-keys">
@@ -671,7 +774,12 @@ window.MosaicNBT = (() => {
   const viewButtons = [...document.querySelectorAll("[data-view]")];
   const mapContext = $("art").getContext("2d");
   const lineContext = $("line-art").getContext("2d");
-  const inputs = [$("row"), $("column"), $("go"), $("interval"), $("auto-next"), $("audio-enabled"), ...routeButtons, ...viewButtons];
+  const bulkAxis = $("bulk-axis");
+  const bulkLines = $("bulk-lines");
+  const inputs = [
+    $("row"), $("column"), $("go"), $("interval"), $("auto-next"), $("audio-enabled"),
+    bulkAxis, bulkLines, $("bulk-mark"), $("bulk-unmark"), ...routeButtons, ...viewButtons,
+  ];
   const minInterval = Number($("interval").min);
   const maxInterval = Number($("interval").max);
   const buffers = new Map();
@@ -783,11 +891,16 @@ window.MosaicNBT = (() => {
     return `rgb(${pixel.rgb.map((value, channel) => Math.round(value * .59 + tint[channel] * .41)).join(" ")})`;
   }
 
-  function setDone(index, done) {
-    if (!mosaic.cells[index] || isDone(index) === done) return;
+  function updateDone(index, done) {
+    if (!mosaic.cells[index] || isDone(index) === done) return false;
     const byte = index >> 3;
     state.done[byte] ^= 1 << (index & 7);
     state.placed += done ? 1 : -1;
+    return true;
+  }
+
+  function setDone(index, done) {
+    if (!updateDone(index, done)) return;
     const { row, col } = coordinates(index);
     mapContext.fillStyle = mapPixel(index);
     mapContext.fillRect(col, row, 1, 1);
@@ -798,6 +911,65 @@ window.MosaicNBT = (() => {
     return direction === "row"
       ? { line: row, position: col, length: mosaic.width, lines: mosaic.height, step: 1 }
       : { line: col, position: row, length: mosaic.height, lines: mosaic.width, step: mosaic.width };
+  }
+
+  function selectedLines(value, lineCount) {
+    const selection = new Uint8Array(lineCount);
+    for (const piece of value.split(",")) {
+      const bounds = /^\s*(\d+)(?:\s*[-–—]\s*(\d+))?\s*$/.exec(piece);
+      if (!bounds) throw new Error("Escribe números o rangos separados por comas, por ejemplo 1, 4-8.");
+      const first = Number(bounds[1]);
+      const last = Number(bounds[2] ?? bounds[1]);
+      if (first < 1 || last < first || last > lineCount) {
+        throw new Error(`Selecciona números del 1 al ${lineCount} y escribe los rangos de menor a mayor.`);
+      }
+      selection.fill(1, first - 1, last);
+    }
+    return selection;
+  }
+
+  function resetBulkFeedback() {
+    bulkLines.removeAttribute("aria-invalid");
+    notice($("bulk-status"), "");
+  }
+
+  function refreshBulkHint() {
+    const { lines } = linePosition(state.index, bulkAxis.value);
+    $("bulk-hint").textContent = `Del 1 al ${lines}. Puedes combinar números y rangos con comas.`;
+    resetBulkFeedback();
+  }
+
+  function setBulkDone(done) {
+    const { length, lines, step } = linePosition(state.index, bulkAxis.value);
+    let selection;
+    try {
+      selection = selectedLines(bulkLines.value, lines);
+    } catch (error) {
+      bulkLines.setAttribute("aria-invalid", "true");
+      notice($("bulk-status"), error.message, true);
+      bulkLines.focus();
+      return;
+    }
+
+    const stride = bulkAxis.value === "row" ? mosaic.width : 1;
+    let changed = 0;
+    for (let line = 0; line < selection.length; line++) {
+      if (!selection[line]) continue;
+      const end = line * stride + length * step;
+      for (let index = line * stride; index < end; index += step) {
+        if (updateDone(index, done)) changed++;
+      }
+    }
+    if (changed) {
+      if (!done && !isDone(state.index)) routeFinished = false;
+      paintMap();
+      render();
+      save();
+    }
+    bulkLines.removeAttribute("aria-invalid");
+    const action = done ? "marcado" : "desmarcado";
+    const message = changed === 1 ? `1 bloque ${action}.` : `${number.format(changed)} bloques ${action}s.`;
+    notice($("bulk-status"), message);
   }
 
   function traversal() {
@@ -1026,6 +1198,8 @@ window.MosaicNBT = (() => {
     locationDirty = false;
     routeFinished = false;
     $("interval").value = state.seconds;
+    $("bulk-progress").reset();
+    refreshBulkHint();
     paintMap();
     render();
     save();
@@ -1357,6 +1531,12 @@ window.MosaicNBT = (() => {
     render();
     save();
   });
+  bulkAxis.addEventListener("change", refreshBulkHint);
+  bulkLines.addEventListener("input", resetBulkFeedback);
+  $("bulk-progress").addEventListener("submit", event => {
+    event.preventDefault();
+    setBulkDone(event.submitter?.value !== "unmark");
+  });
 
   document.addEventListener("visibilitychange", tick);
   window.addEventListener("focus", tick);
@@ -1437,6 +1617,78 @@ window.MosaicNBT = (() => {
   });
 
   window.addEventListener("pagehide", () => disconnect("Actívalos antes de volver a Minecraft."));
+})();
+</script>
+  <script>
+"use strict";
+
+(() => {
+  const root = document.documentElement;
+  const button = document.getElementById("theme");
+  const word = document.getElementById("brand-text");
+  const canvas = document.getElementById("brand-art");
+  const brush = canvas.getContext("2d");
+  const preference = "guia-mosaicos:tema";
+  const letters = {
+    B: [0b1111100, 0b1111110, 0b1100011, 0b1111110, 0b1111110, 0b1100011, 0b1111110, 0b1111100],
+    L: [0b1100000, 0b1100000, 0b1100000, 0b1100000, 0b1100000, 0b1100000, 0b1111111, 0b1111111],
+    O: [0b0111110, 0b1111111, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1111111, 0b0111110],
+    C: [0b0111111, 0b1111111, 0b1100000, 0b1100000, 0b1100000, 0b1100000, 0b1111111, 0b0111111],
+    K: [0b1100011, 0b1100110, 0b1101100, 0b1111000, 0b1111000, 0b1101100, 0b1100110, 0b1100011],
+    A: [0b0011100, 0b0111110, 0b1100011, 0b1100011, 0b1111111, 0b1111111, 0b1100011, 0b1100011],
+    S: [0b0111111, 0b1111111, 0b1100000, 0b1111110, 0b0111111, 0b0000011, 0b1111111, 0b1111110],
+  };
+
+  function drawBrand(style) {
+    if (!brush) return;
+    const wordmark = word.textContent;
+    canvas.width = wordmark.length * 8 + 1;
+    canvas.height = 10;
+
+    function layer(color, dx, dy, start = 0, end = 8) {
+      brush.fillStyle = style.getPropertyValue(color);
+      for (let index = 0; index < wordmark.length; index++) {
+        const glyph = letters[wordmark[index]];
+        for (let y = start; y < end; y++) {
+          for (let x = 0; x < 7; x++) {
+            if (glyph[y] & (1 << (6 - x))) brush.fillRect(index * 8 + x + dx, y + dy, 1, 1);
+          }
+        }
+      }
+    }
+
+    layer("--logo-depth", 2, 2);
+    layer("--logo-edge", 1, 1);
+    layer("--logo-face", 0, 0);
+    layer("--logo-light", 0, 0, 0, 2);
+    word.classList.add("visually-hidden");
+    canvas.hidden = false;
+  }
+
+  function setTheme(theme) {
+    const light = theme === "light";
+    root.dataset.theme = light ? "light" : "dark";
+    const next = light ? "oscuro" : "claro";
+    const label = `Cambiar al modo ${next}`;
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    document.getElementById("theme-icon").textContent = light ? "☾" : "☀";
+    document.getElementById("theme-label").textContent = light ? "Oscuro" : "Claro";
+    const style = getComputedStyle(root);
+    document.querySelector('meta[name="theme-color"]').content = style.getPropertyValue("--topbar");
+    drawBrand(style);
+  }
+
+  let saved;
+  try { saved = localStorage.getItem(preference); }
+  catch { /* The theme is still available when storage is disabled. */ }
+  setTheme(saved);
+  button.addEventListener("click", () => {
+    const theme = root.dataset.theme === "light" ? "dark" : "light";
+    setTheme(theme);
+    try { localStorage.setItem(preference, theme); }
+    catch { /* Keep the active theme for this page. */ }
+  });
 })();
 </script>
 </body>
