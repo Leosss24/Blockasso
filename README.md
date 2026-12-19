@@ -10,7 +10,7 @@ Puedes cargar un NBT o probar el mosaico incluido. La fila 1 es la de arriba y l
 
 El NBT se procesa en el navegador y cada perfil de navegador guarda su propio avance.
 
-**Continuar en zigzag** cambia de sentido al pasar a la siguiente línea. La vista **Bloque actual** muestra los cinco siguientes. Puedes silenciar el dictado y seguir con el temporizador o avanzar a mano.
+**Continuar en zigzag** cambia de sentido al pasar a la siguiente línea. La vista **Progreso** muestra el mosaico formado por los bloques ya colocados. Puedes silenciar el dictado y seguir con el temporizador o avanzar a mano.
 
 En **Avance**, abre **Marcar filas o columnas** para registrar bloques ya colocados. Puedes indicar una línea o una selección como `2, 5-8, 12`. Usa **Desmarcar** para corregir una selección. El selector de la cabecera cambia entre los modos claro y oscuro.
 

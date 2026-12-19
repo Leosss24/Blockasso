@@ -50,7 +50,7 @@
             <button type="button" data-view="all" aria-pressed="true">Todo</button>
             <button type="button" data-view="row" aria-pressed="false">Fila</button>
             <button type="button" data-view="column" aria-pressed="false">Columna</button>
-            <button type="button" data-view="sequence" aria-pressed="false">Bloque actual</button>
+            <button type="button" data-view="progress" aria-pressed="false">Progreso</button>
           </div>
         </header>
 
@@ -72,24 +72,11 @@
               <span id="line-cursor" aria-hidden="true"></span>
             </div>
           </div>
-          <div id="sequence" class="sequence" hidden>
-            <div class="sequence-current" aria-label="Bloque actual">
-              <span id="sequence-swatch" class="pixel-sample" aria-hidden="true"></span>
-              <div>
-                <p id="sequence-color" class="sequence-color"></p>
-                <p id="sequence-position" class="block-position"></p>
-              </div>
-            </div>
-            <div class="sequence-upcoming">
-              <h3>Siguientes</h3>
-              <div id="sequence-next" class="sequence-next"></div>
-              <p id="sequence-end" class="sequence-end" hidden></p>
-            </div>
-          </div>
         </div>
 
         <footer class="artwork-footer">
-          <div class="legend"><span><i class="legend-current"></i>Bloque actual</span><span><i class="legend-done"></i>Colocado</span></div>
+          <div class="legend" id="map-legend"><span><i class="legend-current"></i>Bloque actual</span><span><i class="legend-done"></i>Colocado</span></div>
+          <span id="progress-caption" hidden></span>
           <span class="map-tip">Pulsa un bloque para ir a él</span>
         </footer>
       </section>

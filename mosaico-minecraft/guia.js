@@ -90,12 +90,13 @@
     }, 0);
     const direction = saved.direction === "column" ? "column" : "row";
     const lineCount = direction === "row" ? mosaic.height : mosaic.width;
+    const view = saved.view === "sequence" ? "progress" : saved.view;
     return {
       done,
       placed,
       index: Number.isInteger(saved.index) && saved.index >= 0 && saved.index < mosaic.cells.length ? saved.index : 0,
       direction,
-      view: ["all", "row", "column", "sequence"].includes(saved.view) ? saved.view : "all",
+      view: ["all", "row", "column", "progress"].includes(view) ? view : "all",
       seconds: canUseInterval(saved.seconds) ? saved.seconds : 2,
       autoNext: saved.autoNext === true,
       anchorLine: Number.isInteger(saved.anchorLine) && saved.anchorLine >= 0 && saved.anchorLine < lineCount ? saved.anchorLine : null,
@@ -140,7 +141,12 @@
   function setDone(index, done) {
     if (!updateDone(index, done)) return;
     const { row, col } = coordinates(index);
-    mapContext.fillStyle = mapPixel(index);
+    const completedOnly = state.view === "progress";
+    if (completedOnly && !done) {
+      mapContext.clearRect(col, row, 1, 1);
+      return;
+    }
+    mapContext.fillStyle = completedOnly ? colors[mosaic.cells[index]].css : mapPixel(index);
     mapContext.fillRect(col, row, 1, 1);
   }
 
@@ -251,14 +257,17 @@
     canvas.width = width;
     canvas.height = height;
     const image = mapContext.createImageData(width, height);
+    const completedOnly = state.view === "progress";
     for (let index = 0; index < cells.length; index++) {
       const rgb = colors[cells[index]].rgb;
       if (!rgb) continue;
       const done = isDone(index);
+      if (completedOnly && !done) continue;
+      const tint = done && !completedOnly;
       const offset = index * 4;
-      image.data[offset] = done ? rgb[0] * .59 + 130 * .41 : rgb[0];
-      image.data[offset + 1] = done ? rgb[1] * .59 + 199 * .41 : rgb[1];
-      image.data[offset + 2] = done ? rgb[2] * .59 + 150 * .41 : rgb[2];
+      image.data[offset] = tint ? rgb[0] * .59 + 130 * .41 : rgb[0];
+      image.data[offset + 1] = tint ? rgb[1] * .59 + 199 * .41 : rgb[1];
+      image.data[offset + 2] = tint ? rgb[2] * .59 + 150 * .41 : rgb[2];
       image.data[offset + 3] = 255;
     }
     mapContext.putImageData(image, 0, 0);
@@ -332,45 +341,6 @@
     cursor.style.cssText = horizontal ? `left:${start};width:${size}` : `top:${start};height:${size}`;
   }
 
-  function paintSequence(path) {
-    const index = state.index;
-    $("sequence-swatch").style.setProperty("--pixel", colors[mosaic.cells[index]].css);
-    $("sequence-color").textContent = colorName(index);
-    $("sequence-position").textContent = positionLabel(index);
-
-    const upcoming = $("sequence-next");
-    const focused = upcoming.contains(document.activeElement) ? document.activeElement.dataset.index : null;
-    const buttons = [];
-    for (let ordinal = path.ordinal + 1; ordinal < Math.min(path.end, path.ordinal + 6); ordinal++) {
-      const next = path.indexAt(ordinal);
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "sequence-cell";
-      button.dataset.index = next;
-      button.dataset.done = String(isDone(next));
-
-      const square = document.createElement("span");
-      square.className = "pixel-sample";
-      square.style.setProperty("--pixel", colors[mosaic.cells[next]].css);
-      const name = document.createElement("span");
-      name.className = "sequence-name";
-      name.textContent = colorName(next);
-      const position = document.createElement("span");
-      position.className = "sequence-coordinates";
-      position.textContent = positionLabel(next);
-      button.append(square, name, position);
-      buttons.push(button);
-    }
-    upcoming.replaceChildren(...buttons);
-    if (focused !== null) {
-      const keep = buttons.find(button => button.dataset.index === focused) || buttons[0] || $("play");
-      keep.focus({ preventScroll: true });
-    }
-    const end = $("sequence-end");
-    end.hidden = buttons.length > 0;
-    end.textContent = state.autoNext ? "Fin del recorrido" : "Fin de la línea";
-  }
-
   function renderSteps(path) {
     const previous = $("previous");
     const next = $("next");
@@ -403,13 +373,16 @@
     const { row, col } = coordinates(state.index);
     const path = traversal();
     const pixel = colors[mosaic.cells[state.index]];
-    const showSequence = state.view === "sequence";
+    const showProgress = state.view === "progress";
     $("empty").hidden = true;
-    $("map").hidden = state.view !== "all";
+    $("map").hidden = state.view !== "all" && !showProgress;
     $("line").hidden = state.view !== "row" && state.view !== "column";
-    $("sequence").hidden = !showSequence;
-    $("playback-title").textContent = showSequence ? "Reproducción" : "Bloque actual";
-    $("current-block").hidden = showSequence;
+    $("map-cursor").hidden = showProgress;
+    $("map-legend").hidden = showProgress;
+    $("progress-caption").hidden = !showProgress;
+    $("progress-caption").textContent = state.placed ? "Bloques colocados" : "Los bloques colocados aparecerán aquí.";
+    $("art").setAttribute("aria-label", showProgress ? "Mosaico de bloques colocados" : "Imagen del mosaico");
+    $("playback-title").textContent = showProgress ? "Reproducción" : "Bloque actual";
     for (const button of routeButtons) button.setAttribute("aria-pressed", String(button.dataset.route === state.direction));
     for (const button of viewButtons) button.setAttribute("aria-pressed", String(button.dataset.view === state.view));
     $("artwork-title").textContent = mosaic.name;
@@ -427,7 +400,6 @@
     $("map-cursor").style.left = `${100 * (col + .5) / mosaic.width}%`;
     $("map-cursor").style.top = `${100 * (row + .5) / mosaic.height}%`;
     if (!$("line").hidden) paintLine();
-    if (showSequence) paintSequence(path);
     $("swatch").style.setProperty("--swatch", pixel.css);
     $("swatch").dataset.solid = String(Boolean(pixel.rgb));
     $("color-name").textContent = colorName(state.index);
@@ -708,7 +680,9 @@
     save();
   });
   for (const button of viewButtons) button.addEventListener("click", () => {
+    const previousView = state.view;
     state.view = button.dataset.view;
+    if (state.view !== previousView && (state.view === "progress" || previousView === "progress")) paintMap();
     render();
     save();
   });
@@ -729,12 +703,6 @@
       ? fraction(event.clientX, rect.left, rect.width, length)
       : fraction(event.clientY, rect.top, rect.height, length);
     move(state.index + (spot - position) * step);
-  });
-  $("sequence-next").addEventListener("click", event => {
-    const button = event.target.closest("button[data-index]");
-    if (!button) return;
-    anchorRoute();
-    move(Number(button.dataset.index));
   });
   $("play").addEventListener("click", () => {
     if (run) {
