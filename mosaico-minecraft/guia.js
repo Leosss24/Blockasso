@@ -11,6 +11,7 @@
   const viewButtons = [...document.querySelectorAll("[data-view]")];
   const mapContext = $("art").getContext("2d");
   const lineContext = $("line-art").getContext("2d");
+  const transport = $("transport");
   const bulkAxis = $("bulk-axis");
   const bulkLines = $("bulk-lines");
   const inputs = [
@@ -370,6 +371,31 @@
     end.textContent = state.autoNext ? "Fin del recorrido" : "Fin de la línea";
   }
 
+  function renderSteps(path) {
+    const previous = $("previous");
+    const next = $("next");
+    const horizontal = state.direction === "row";
+    const arrows = horizontal ? ["←", "→"] : ["↑", "↓"];
+    previous.textContent = arrows[path.reversed ? 1 : 0];
+    next.textContent = arrows[path.reversed ? 0 : 1];
+    previous.disabled = path.ordinal === path.start;
+
+    const last = path.ordinal + 1 === path.end;
+    const nextLabel = last ? "Marcar último bloque" : "Marcar y avanzar";
+    next.title = nextLabel;
+    next.setAttribute("aria-label", nextLabel);
+    next.disabled = !run && last && routeFinished;
+
+    const mirror = horizontal && path.reversed;
+    const first = mirror ? next : previous;
+    if (transport.firstElementChild !== first) {
+      const focused = document.activeElement;
+      transport.insertBefore(first, $("play"));
+      transport.append(mirror ? previous : next);
+      if (focused === previous || focused === next) focused.focus({ preventScroll: true });
+    }
+  }
+
   function render() {
     for (const element of inputs) element.disabled = !mosaic;
     for (const id of ["play", "repeat", "previous", "next"]) $(id).disabled = !mosaic;
@@ -412,12 +438,7 @@
     $("playback-status").dataset.active = String(Boolean(run));
     $("play").dataset.playing = String(Boolean(run));
     $("play-label").textContent = run ? "Pausar" : "Reproducir";
-    $("previous").disabled = path.ordinal === path.start;
-    const last = path.ordinal + 1 === path.end;
-    const nextLabel = last ? "Marcar último bloque" : "Marcar y avanzar";
-    $("next").title = nextLabel;
-    $("next").setAttribute("aria-label", nextLabel);
-    $("next").disabled = !run && last && routeFinished;
+    renderSteps(path);
     $("repeat").disabled = muted;
     $("unmark").hidden = Boolean(run) || !isDone(state.index);
     $("progress").max = mosaic.blocks;
