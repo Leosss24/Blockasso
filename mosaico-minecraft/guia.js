@@ -2,7 +2,7 @@
 
 (() => {
   const { colors, load, validSize, encodeBytes, decodeBytes, maxBytes } = window.MosaicNBT;
-  const { example, speech, sampleRate } = window.MosaicResources;
+  const { example, voices, sampleRate } = window.MosaicResources;
   const storageKey = "guia-mosaicos:v1:";
   const $ = id => document.getElementById(id);
   const number = new Intl.NumberFormat("es-ES");
@@ -15,7 +15,7 @@
   const bulkAxis = $("bulk-axis");
   const bulkLines = $("bulk-lines");
   const inputs = [
-    $("row"), $("column"), $("go"), $("interval"), $("batch-size"), $("auto-next"), $("audio-enabled"),
+    $("row"), $("column"), $("go"), $("interval"), $("batch-size"), $("auto-next"), $("audio-enabled"), $("voice"),
     bulkAxis, bulkLines, $("bulk-mark"), $("bulk-unmark"), ...routeButtons, ...viewButtons,
   ];
   const minInterval = Number($("interval").min);
@@ -32,6 +32,8 @@
   let currentCached = true;
   let routeFinished = false;
   let muted = storageGet("audio-muted") === true;
+  const savedVoice = storageGet("audio-voice");
+  let voiceId = Object.hasOwn(voices, savedVoice) ? savedVoice : "dora";
 
   function notice(element, message, error = false) {
     element.textContent = message;
@@ -407,6 +409,7 @@
     $("open-example").hidden = mosaic.isExample;
     $("auto-next").checked = state.autoNext;
     $("audio-enabled").checked = !muted;
+    $("voice").value = voiceId;
     const grouped = !muted && state.batchSize > 1;
     $("interval-label").textContent = grouped ? "Espera tras cada tanda" : "Intervalo entre colores";
     $("interval").setAttribute("aria-label", grouped ? "Segundos de espera tras cada tanda" : "Segundos entre colores");
@@ -496,10 +499,11 @@
 
   function voiceBuffer(key) {
     if (!buffers.has(key)) {
-      const samples = decodeBytes(speech[key]);
-      const buffer = audio.createBuffer(1, samples.length, sampleRate);
+      const bytes = decodeBytes(voices[voiceId][key]);
+      const samples = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const buffer = audio.createBuffer(1, bytes.byteLength / 2, sampleRate);
       const channel = buffer.getChannelData(0);
-      for (let i = 0; i < samples.length; i++) channel[i] = (samples[i] - 128) / 128;
+      for (let i = 0; i < channel.length; i++) channel[i] = samples.getInt16(i * 2, true) / 32768;
       buffers.set(key, buffer);
     }
     return buffers.get(key);
@@ -813,6 +817,21 @@
     }
     render();
     storageSet("audio-muted", muted);
+  });
+  $("voice").addEventListener("change", event => {
+    const selection = event.target.value;
+    if (selection === voiceId || !Object.hasOwn(voices, selection)) return;
+    const playing = Boolean(run?.audible);
+    if (playing) pause();
+    else {
+      audioIntent++;
+      stopPreview();
+    }
+    voiceId = selection;
+    buffers.clear();
+    storageSet("audio-voice", voiceId);
+    render();
+    if (playing) startPlayback();
   });
   for (const button of routeButtons) button.addEventListener("click", () => {
     if (state.direction === button.dataset.route) return;
