@@ -227,6 +227,8 @@ input[type="number"], .bulk-fields :is(input, select) { display: block; width: 1
 .transport { display: grid; grid-template-columns: 45px minmax(0, 1fr) 45px; gap: 8px; margin-top: 13px; }
 .transport button { min-height: 44px; }
 .step-button { font-size: 18px; padding: 0; }
+.transport[data-zigzag="true"] #next:not(:disabled) { background: var(--selected); border-color: var(--placed); color: var(--emphasis); }
+.transport[data-zigzag="true"] #next:hover:not(:disabled) { background: var(--control-hover); }
 .play-icon { display: inline-block; width: 13px; height: 14px; background: currentColor; clip-path: polygon(15% 0, 100% 50%, 15% 100%); }
 .play-button[data-playing="true"] .play-icon { background: linear-gradient(90deg, currentColor 35%, transparent 35% 65%, currentColor 65%); clip-path: none; }
 .playback-extra { display: flex; justify-content: space-between; gap: 5px; margin: 6px -5px -5px; }

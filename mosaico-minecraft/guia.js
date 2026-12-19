@@ -228,6 +228,7 @@
       ordinal: line * length + place(line, position),
       start: autoNext ? 0 : line * length,
       end: (autoNext ? lines : line + 1) * length,
+      endOfLine: (line + 1) * length,
       reversed: reverse(line),
       indexAt(ordinal) {
         const nextLine = Math.floor(ordinal / length);
@@ -346,12 +347,18 @@
     const next = $("next");
     const horizontal = state.direction === "row";
     const arrows = horizontal ? ["←", "→"] : ["↑", "↓"];
+    transport.dataset.zigzag = String(state.autoNext);
     previous.textContent = arrows[path.reversed ? 1 : 0];
     next.textContent = arrows[path.reversed ? 0 : 1];
     previous.disabled = path.ordinal === path.start;
 
-    const last = path.ordinal + 1 === path.end;
-    const nextLabel = last ? "Marcar último bloque" : "Marcar y avanzar";
+    const following = path.ordinal + 1;
+    const last = following === path.end;
+    let nextLabel = "Marcar y avanzar";
+    if (last) nextLabel = "Marcar último bloque";
+    else if (following === path.endOfLine) {
+      nextLabel = horizontal ? "Marcar y pasar a la siguiente fila" : "Marcar y pasar a la siguiente columna";
+    }
     next.title = nextLabel;
     next.setAttribute("aria-label", nextLabel);
     next.disabled = !run && last && routeFinished;
