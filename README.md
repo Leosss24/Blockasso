@@ -14,6 +14,8 @@ El NBT se procesa en el navegador y cada perfil de navegador guarda su propio av
 
 Al avanzar a mano en zigzag, sigue la flecha resaltada. Durante el dictado, el audio avisa al terminar cada fila o columna y espera a que pulses **OK, continuar** o **Ctrl + Alt + F8**.
 
+En **Recorrido** puedes configurar **Colores por tanda** y **Espera tras cada tanda**. Por ejemplo, con 3 colores y 2 segundos, la voz lee los tres seguidos y luego espera dos segundos. El avance se registra al terminar la tanda. Si pausas durante una tanda, el dictado vuelve a empezarla al reanudar. Las tandas terminan en el borde de la fila o columna.
+
 En **Avance**, abre **Marcar filas o columnas** para registrar bloques ya colocados. Puedes indicar una línea o una selección como `2, 5-8, 12`. Usa **Desmarcar** para corregir una selección. El selector de la cabecera cambia entre los modos claro y oscuro.
 
 ## Usar los atajos desde Minecraft

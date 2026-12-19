@@ -15,7 +15,7 @@
   const bulkAxis = $("bulk-axis");
   const bulkLines = $("bulk-lines");
   const inputs = [
-    $("row"), $("column"), $("go"), $("interval"), $("auto-next"), $("audio-enabled"),
+    $("row"), $("column"), $("go"), $("interval"), $("batch-size"), $("auto-next"), $("audio-enabled"),
     bulkAxis, bulkLines, $("bulk-mark"), $("bulk-unmark"), ...routeButtons, ...viewButtons,
   ];
   const minInterval = Number($("interval").min);
@@ -60,6 +60,10 @@
     return Number.isFinite(value) && value >= minInterval && value <= maxInterval;
   }
 
+  function canUseBatchSize(value) {
+    return Number.isInteger(value) && value >= 1 && value <= Math.max(mosaic.width, mosaic.height);
+  }
+
   function restoreMosaic(saved) {
     if (!saved || typeof saved.key !== "string" || typeof saved.name !== "string" ||
         typeof saved.cells !== "string" || !validSize(saved.width, saved.height)) return null;
@@ -98,6 +102,7 @@
       direction,
       view: ["all", "row", "column", "progress"].includes(view) ? view : "all",
       seconds: canUseInterval(saved.seconds) ? saved.seconds : 2,
+      batchSize: canUseBatchSize(saved.batchSize) ? saved.batchSize : 1,
       autoNext: saved.autoNext === true,
       awaitingLine: saved.awaitingLine === true,
       anchorLine: Number.isInteger(saved.anchorLine) && saved.anchorLine >= 0 && saved.anchorLine < lineCount ? saved.anchorLine : null,
@@ -108,7 +113,7 @@
     if (!state) return;
     const saved = storageSet("avance:" + mosaic.key, {
       index: state.index, direction: state.direction, view: state.view, seconds: state.seconds, done: encodeBytes(state.done),
-      autoNext: state.autoNext, anchorLine: state.anchorLine, awaitingLine: state.awaitingLine,
+      autoNext: state.autoNext, anchorLine: state.anchorLine, awaitingLine: state.awaitingLine, batchSize: state.batchSize,
     });
     $("save-status").textContent = saved
       ? currentCached ? "Guardado en este navegador" : "Vuelve a abrir el NBT para retomar"
@@ -402,6 +407,9 @@
     $("open-example").hidden = mosaic.isExample;
     $("auto-next").checked = state.autoNext;
     $("audio-enabled").checked = !muted;
+    const grouped = !muted && state.batchSize > 1;
+    $("interval-label").textContent = grouped ? "Espera tras cada tanda" : "Intervalo entre colores";
+    $("interval").setAttribute("aria-label", grouped ? "Segundos de espera tras cada tanda" : "Segundos entre colores");
     $("route-sense").textContent = state.direction === "row"
       ? path.reversed ? "De derecha a izquierda" : "De izquierda a derecha"
       : path.reversed ? "De abajo arriba" : "De arriba abajo";
@@ -453,6 +461,8 @@
     locationDirty = false;
     routeFinished = false;
     $("interval").value = state.seconds;
+    $("batch-size").max = Math.max(mosaic.width, mosaic.height);
+    $("batch-size").value = state.batchSize;
     $("bulk-progress").reset();
     refreshBulkHint();
     paintMap();
@@ -484,7 +494,7 @@
     }
   }
 
-  function playClip(key, at, interval = Infinity) {
+  function voiceBuffer(key) {
     if (!buffers.has(key)) {
       const samples = decodeBytes(speech[key]);
       const buffer = audio.createBuffer(1, samples.length, sampleRate);
@@ -492,8 +502,12 @@
       for (let i = 0; i < samples.length; i++) channel[i] = (samples[i] - 128) / 128;
       buffers.set(key, buffer);
     }
+    return buffers.get(key);
+  }
+
+  function playClip(key, at, interval = Infinity) {
     const source = audio.createBufferSource();
-    source.buffer = buffers.get(key);
+    source.buffer = voiceBuffer(key);
     source.playbackRate.value = Math.max(1, source.buffer.duration / (interval - .08));
     source.connect(audio.destination);
     source.start(at);
@@ -529,9 +543,13 @@
     clearVoice(current);
   }
 
-  function scheduleVoice(current, now) {
-    // Queue beyond the browser's background timer interval without retaining the whole mosaic in audio nodes.
-    const horizon = now + 75;
+  function queueVoiceClip(current, key, at, interval) {
+    const source = playClip(key, at, interval);
+    current.sources.add(source);
+    source.onended = () => current.sources.delete(source);
+  }
+
+  function scheduleSingleColors(current, now, horizon) {
     while (current.scheduled < current.count) {
       const start = current.startTime + current.scheduled * current.seconds;
       if (start > horizon) break;
@@ -539,31 +557,84 @@
       const remaining = start + current.seconds - at;
       if (remaining >= .35) {
         const index = current.indexAt(current.first + current.scheduled);
-        const source = playClip(colors[mosaic.cells[index]].key, at, remaining);
-        current.sources.add(source);
-        source.onended = () => current.sources.delete(source);
+        queueVoiceClip(current, colors[mosaic.cells[index]].key, at, remaining);
       }
       current.scheduled++;
     }
-    const lineEnd = current.startTime + current.count * current.seconds;
-    if (current.confirmAtEnd && !current.promptQueued && current.scheduled === current.count && lineEnd <= horizon) {
+    return current.scheduled === current.count ? current.startTime + current.count * current.seconds : null;
+  }
+
+  function makeBatches(current) {
+    const batches = [];
+    let start = 0;
+    for (let first = 0; first < current.count; first += state.batchSize) {
+      const through = Math.min(first + state.batchSize, current.count);
+      const clips = [];
+      let offset = 0;
+      for (let i = first; i < through; i++) {
+        const index = current.indexAt(current.first + i);
+        const key = colors[mosaic.cells[index]].key;
+        clips.push({ key, offset });
+        offset += voiceBuffer(key).duration;
+        if (i + 1 < through) offset += .14;
+      }
+      const end = start + offset + current.seconds;
+      batches.push({ start, end, through, clips });
+      start = end;
+    }
+    return batches;
+  }
+
+  function scheduleBatches(current, now, horizon) {
+    const { batches } = current;
+    while (current.scheduled < batches.length) {
+      const batch = batches[current.scheduled];
+      const start = current.startTime + batch.start;
+      if (start > horizon) break;
+      const at = Math.max(start, now + .012);
+      // If the tab missed its scheduling window, play the whole next batch together.
+      current.startTime += at - start;
+      for (const clip of batch.clips) queueVoiceClip(current, clip.key, at + clip.offset);
+      current.scheduled++;
+    }
+    return current.scheduled === batches.length ? current.startTime + batches.at(-1).end : null;
+  }
+
+  function scheduleVoice(current, now) {
+    // Queue beyond the browser's background timer interval without retaining the whole mosaic in audio nodes.
+    const horizon = now + 75;
+    const lineEnd = current.batches
+      ? scheduleBatches(current, now, horizon)
+      : scheduleSingleColors(current, now, horizon);
+    if (current.confirmAtEnd && !current.promptQueued && lineEnd !== null && lineEnd <= horizon) {
       // Schedule the prompt on the audio clock as well, so it plays in a background tab.
       playPreview("confirm_line", Math.max(lineEnd, now + .012));
       current.promptQueued = true;
     }
   }
 
-  function tick() {
-    const current = run;
-    if (!current) return;
-    const now = current.now();
+  function completedBlocks(current, now) {
+    if (current.batches) {
+      const elapsed = now - current.startTime;
+      while (current.completedBatches < current.scheduled && current.batches[current.completedBatches].end <= elapsed) {
+        current.completedBatches++;
+      }
+      return current.completedBatches ? current.batches[current.completedBatches - 1].through : 0;
+    }
     let elapsed = Math.floor((now - current.startTime) / current.seconds);
     if (current.audible && elapsed > current.scheduled && current.scheduled < current.count) {
       // If the tab was suspended past the queue, resume at the first unread block.
       current.startTime = now + .065 - current.scheduled * current.seconds;
       elapsed = current.scheduled;
     }
-    const placed = Math.max(0, Math.min(current.count, elapsed));
+    return Math.max(0, Math.min(current.count, elapsed));
+  }
+
+  function tick() {
+    const current = run;
+    if (!current) return;
+    const now = current.now();
+    const placed = completedBlocks(current, now);
     if (placed !== current.placed) {
       for (let i = current.placed; i < placed; i++) setDone(current.indexAt(current.first + i), true);
       current.placed = placed;
@@ -614,11 +685,15 @@
     const path = traversal();
     const now = audible ? audioClock : wallClock;
     routeFinished = false;
-    run = {
+    const current = {
       now, audible, indexAt: path.indexAt, first: path.ordinal, seconds: state.seconds,
-      startTime: now() + .065, placed: 0, scheduled: 0, sources: new Set(), timer: setInterval(tick, 75),
+      placed: 0, scheduled: 0, completedBatches: 0, sources: new Set(),
     };
-    limitRunToLine(run, path);
+    limitRunToLine(current, path);
+    current.batches = audible && state.batchSize > 1 ? makeBatches(current) : null;
+    current.startTime = now() + .065;
+    run = current;
+    current.timer = setInterval(tick, 75);
     tick();
     render();
     save();
@@ -669,12 +744,27 @@
     const input = event.target;
     if (!canUseInterval(input.valueAsNumber) || !input.validity.valid) {
       input.value = state.seconds;
-      notice($("audio-status"), "Introduce un intervalo entre 1 y 120 segundos, en pasos de 0,1.", true);
+      notice($("audio-status"), "Introduce un tiempo entre 1 y 120 segundos, en pasos de 0,1.", true);
       return;
     }
     const playing = Boolean(run);
     pause();
     state.seconds = input.valueAsNumber;
+    notice($("audio-status"), "");
+    render();
+    save();
+    if (playing) startPlayback();
+  });
+  $("batch-size").addEventListener("change", event => {
+    const input = event.target;
+    if (!canUseBatchSize(input.valueAsNumber)) {
+      input.value = state.batchSize;
+      notice($("audio-status"), `Introduce un número entero de colores entre 1 y ${input.max}.`, true);
+      return;
+    }
+    const playing = Boolean(run) && !muted;
+    if (playing) pause();
+    state.batchSize = input.valueAsNumber;
     notice($("audio-status"), "");
     render();
     save();
@@ -700,7 +790,9 @@
     stopPreview();
     muted = nextMuted;
     const current = run;
-    if (current && muted && current.audible) {
+    if (current && state.batchSize > 1) {
+      startPlayback();
+    } else if (current && muted && current.audible) {
       clearVoice(current);
       changeClock(current, wallClock);
       current.audible = false;

@@ -102,11 +102,19 @@
             <span>Continuar en zigzag <small id="route-sense"></small></span>
             <input id="auto-next" type="checkbox">
           </label>
-          <div class="interval">
-            <label for="interval">Intervalo entre colores</label>
-            <div class="time-field">
-              <input id="interval" type="number" min="1" max="120" step="0.1" value="2" inputmode="decimal" aria-label="Segundos entre colores">
-              <span aria-hidden="true">s</span>
+          <div class="dictation-settings">
+            <div class="interval">
+              <label for="batch-size">Colores por tanda</label>
+              <div class="time-field">
+                <input id="batch-size" type="number" min="1" step="1" value="1" inputmode="numeric">
+              </div>
+            </div>
+            <div class="interval">
+              <label id="interval-label" for="interval">Intervalo entre colores</label>
+              <div class="time-field">
+                <input id="interval" type="number" min="1" max="120" step="0.1" value="2" inputmode="decimal" aria-label="Segundos entre colores">
+                <span aria-hidden="true">s</span>
+              </div>
             </div>
           </div>
         </section>
