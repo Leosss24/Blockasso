@@ -4,7 +4,11 @@ Guía para construir mosaicos en Minecraft sin mods. Lee estructuras `.nbt` de M
 
 ## Abrir la guía
 
-Abre `guia-de-mosaicos.html` en Chrome o Edge. Puedes cargar un NBT o probar el mosaico incluido. La fila 1 es la de arriba y la columna 1 es la de la izquierda. Elige el intervalo y si quieres recorrer el dibujo por filas o columnas.
+[Abrir Blockasso en la web](https://leosss24.github.io/Blockasso/). También puedes abrir `guia-de-mosaicos.html` en Chrome o Edge para usarlo sin conexión.
+
+Puedes cargar un NBT o probar el mosaico incluido. La fila 1 es la de arriba y la columna 1 es la de la izquierda. Elige el intervalo y si quieres recorrer el dibujo por filas o columnas.
+
+El NBT se procesa en el navegador y cada perfil de navegador guarda su propio avance.
 
 **Continuar en zigzag** cambia de sentido al pasar a la siguiente línea. La vista **Bloque actual** muestra los cinco siguientes. Puedes silenciar el dictado y seguir con el temporizador o avanzar a mano.
 
@@ -27,7 +31,7 @@ Retroceder o avanzar a mano pausa el recorrido. Repetir el color durante la repr
 
 ## Editar la guía
 
-Los archivos de la interfaz están en `mosaico-minecraft`. Regenera el HTML portable con Node.js después de editarlos.
+Los archivos de la interfaz están en `mosaico-minecraft`. Regenera con Node.js el HTML portable y `docs/index.html`, que GitHub Pages publica desde la rama `main`.
 
 ```powershell
 node .\mosaico-minecraft\compilar.mjs

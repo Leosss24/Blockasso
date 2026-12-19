@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 
 const source = path => new URL(path, import.meta.url);
 const load = path => readFile(source(path), "utf8");
@@ -14,3 +14,5 @@ for (const [markup, path] of [...html.matchAll(/  <script defer src="([^"]+)"><\
 }
 
 await writeFile(source("../guia-de-mosaicos.html"), html);
+await mkdir(source("../docs/"), { recursive: true });
+await writeFile(source("../docs/index.html"), html);
