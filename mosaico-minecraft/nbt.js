@@ -6,8 +6,8 @@ window.MosaicNBT = (() => {
     ["orange", "naranja", 0xD87F33],
     ["magenta", "magenta", 0xB24CD8],
     ["light_blue", "azul claro", 0x6699D8],
-    ["yellow", "amarillo", 0xE5E533],
-    ["lime", "verde lima", 0x7FCC19],
+    ["yellow", "amarillo", 0xFFD43B, 255],
+    ["lime", "verde lima", 0x91E851, 255],
     ["pink", "rosa", 0xF27FA5],
     ["gray", "gris oscuro", 0x4C4C4C],
     ["light_gray", "gris claro", 0x999999],
@@ -21,8 +21,8 @@ window.MosaicNBT = (() => {
   ];
   const colors = [{ key: "empty", word: "hueco", rgb: null, css: "transparent" }];
   const blockColors = new Map();
-  for (const [key, word, base] of dyes) {
-    const rgb = [16, 8, 0].map(shift => Math.floor(((base >> shift) & 255) * 220 / 255));
+  for (const [key, word, base, brightness = 220] of dyes) {
+    const rgb = [16, 8, 0].map(shift => Math.floor(((base >> shift) & 255) * brightness / 255));
     for (const material of ["carpet", "wool", "concrete", "concrete_powder"]) {
       blockColors.set(`minecraft:${key}_${material}`, colors.length);
     }

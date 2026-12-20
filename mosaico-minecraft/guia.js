@@ -7,6 +7,15 @@
   const $ = id => document.getElementById(id);
   const number = new Intl.NumberFormat("es-ES");
   const percent = new Intl.NumberFormat("es-ES", { style: "percent", maximumFractionDigits: 1 });
+  const placementTint = [130, 199, 150];
+  const completedColors = colors.map(color => {
+    if (!color.rgb) return color;
+    const preserveHue = color.key === "yellow" || color.key === "lime";
+    const rgb = color.rgb.map((value, channel) => Math.round(
+      preserveHue ? value * .74 : value * .59 + placementTint[channel] * .41
+    ));
+    return { rgb, css: `rgb(${rgb.join(" ")})` };
+  });
   const routeButtons = [...document.querySelectorAll("[data-route]")];
   const viewButtons = [...document.querySelectorAll("[data-view]")];
   const mapContext = $("art").getContext("2d");
@@ -131,11 +140,8 @@
   }
 
   function mapPixel(index) {
-    const pixel = colors[mosaic.cells[index]];
-    if (!pixel.rgb) return pixel.css;
-    if (!isDone(index)) return pixel.css;
-    const tint = [130, 199, 150];
-    return `rgb(${pixel.rgb.map((value, channel) => Math.round(value * .59 + tint[channel] * .41)).join(" ")})`;
+    const palette = isDone(index) ? completedColors : colors;
+    return palette[mosaic.cells[index]].css;
   }
 
   function updateDone(index, done) {
@@ -272,15 +278,13 @@
     const image = mapContext.createImageData(width, height);
     const completedOnly = state.view === "progress";
     for (let index = 0; index < cells.length; index++) {
-      const rgb = colors[cells[index]].rgb;
-      if (!rgb) continue;
       const done = isDone(index);
       if (completedOnly && !done) continue;
-      const tint = done && !completedOnly;
+      const palette = done && !completedOnly ? completedColors : colors;
+      const { rgb } = palette[cells[index]];
+      if (!rgb) continue;
       const offset = index * 4;
-      image.data[offset] = tint ? rgb[0] * .59 + 130 * .41 : rgb[0];
-      image.data[offset + 1] = tint ? rgb[1] * .59 + 199 * .41 : rgb[1];
-      image.data[offset + 2] = tint ? rgb[2] * .59 + 150 * .41 : rgb[2];
+      image.data.set(rgb, offset);
       image.data[offset + 3] = 255;
     }
     mapContext.putImageData(image, 0, 0);
