@@ -12,6 +12,8 @@ El NBT se procesa en el navegador y cada perfil de navegador guarda su propio av
 
 **Continuar en zigzag** cambia de sentido al pasar a la siguiente línea. La vista **Progreso** muestra el mosaico formado por los bloques ya colocados. Puedes silenciar el dictado y seguir con el temporizador o avanzar a mano.
 
+En **Fila** y **Columna**, las rachas de seis bloques o más se marcan con su longitud y su intervalo de posiciones. El total incluye los bloques que quedan fuera de la vista. La barra de la línea también marca las rachas que están más lejos.
+
 Al avanzar a mano en zigzag, sigue la flecha resaltada. Durante el dictado, el audio avisa al terminar cada fila o columna y espera a que pulses **OK, continuar** o **Ctrl + Alt + F8**.
 
 En **Recorrido** puedes configurar **Colores por tanda** y **Espera tras cada tanda**. Por ejemplo, con 3 colores y 2 segundos, la voz lee los tres seguidos y luego espera dos segundos. El avance se registra al terminar la tanda. Si pausas durante una tanda, el dictado vuelve a empezarla al reanudar. Las tandas terminan en el borde de la fila o columna.

@@ -66,10 +66,17 @@
           </div>
           <div id="line" class="line" hidden>
             <p id="line-caption" class="line-caption"></p>
-            <div id="line-detail" class="line-detail"></div>
-            <div id="line-overview" class="line-overview" title="Saltar a un bloque de esta línea">
-              <canvas id="line-art" role="img" aria-label="Vista completa de la línea"></canvas>
-              <span id="line-cursor" aria-hidden="true"></span>
+            <div id="line-run-labels" class="line-run-labels" hidden></div>
+            <div class="line-strip">
+              <div class="line-window">
+                <div id="line-run-tracks" class="line-run-tracks" aria-hidden="true" hidden></div>
+                <div id="line-detail" class="line-detail"></div>
+              </div>
+              <div id="line-overview" class="line-overview" title="Saltar a un bloque de esta línea">
+                <canvas id="line-art" role="img" aria-label="Vista completa de la línea"></canvas>
+                <div id="line-overview-runs" class="line-overview-runs" aria-hidden="true"></div>
+                <span id="line-cursor" aria-hidden="true"></span>
+              </div>
             </div>
           </div>
         </div>

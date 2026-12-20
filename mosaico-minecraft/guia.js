@@ -7,6 +7,12 @@
   const $ = id => document.getElementById(id);
   const number = new Intl.NumberFormat("es-ES");
   const percent = new Intl.NumberFormat("es-ES", { style: "percent", maximumFractionDigits: 1 });
+  const lineColorNames = {
+    white: "blancos", orange: "naranjas", magenta: "magenta", light_blue: "azules claros",
+    yellow: "amarillos", lime: "verde lima", pink: "rosas", gray: "grises oscuros",
+    light_gray: "grises claros", cyan: "cian", purple: "morados", blue: "azules",
+    brown: "marrones", green: "verdes", red: "rojos", black: "negros",
+  };
   const placementTint = [130, 199, 150];
   const completedColors = colors.map(color => {
     if (!color.rgb) return color;
@@ -307,6 +313,66 @@
     }));
   }
 
+  function findLineRuns(base, step, length) {
+    const runs = [];
+    let start = 0;
+    for (let stop = 1; stop <= length; stop++) {
+      const color = mosaic.cells[base + start * step];
+      if (stop < length && color === mosaic.cells[base + stop * step]) continue;
+      if (color && stop - start >= 6) runs.push({ start, stop, color: colors[color] });
+      start = stop;
+    }
+    return runs;
+  }
+
+  function paintLineRuns(runs, length, first, count, horizontal) {
+    const labels = [];
+    const tracks = [];
+    const markers = [];
+    const axis = horizontal ? "Columnas" : "Filas";
+    const end = first + count;
+    for (const { start, stop, color } of runs) {
+      const total = `${number.format(stop - start)} ${lineColorNames[color.key]}`;
+      const range = `${start + 1}–${stop}`;
+      const description = `${total} · ${axis} ${range}`;
+
+      const marker = document.createElement("span");
+      marker.title = description;
+      marker.style[horizontal ? "left" : "top"] = `${100 * start / length}%`;
+      marker.style[horizontal ? "width" : "height"] = `${100 * (stop - start) / length}%`;
+      markers.push(marker);
+
+      const from = Math.max(start, first);
+      const to = Math.min(stop, end);
+      if (from >= to) continue;
+
+      const label = document.createElement("span");
+      label.className = "line-run-label";
+      label.title = description;
+      label.style.setProperty("--run-color", color.css);
+      const name = document.createElement("strong");
+      name.textContent = total;
+      const positions = document.createElement("span");
+      positions.textContent = range;
+      label.append(name, positions);
+      labels.push(label);
+
+      const track = document.createElement("span");
+      track.className = "line-run-track";
+      track.dataset.before = String(start < first);
+      track.dataset.after = String(stop > end);
+      track.style[horizontal ? "gridColumn" : "gridRow"] = `${from - first + 1} / ${to - first + 1}`;
+      tracks.push(track);
+    }
+    const labelsContainer = $("line-run-labels");
+    labelsContainer.replaceChildren(...labels);
+    labelsContainer.hidden = labels.length === 0;
+    const tracksContainer = $("line-run-tracks");
+    tracksContainer.replaceChildren(...tracks);
+    tracksContainer.hidden = tracks.length === 0;
+    $("line-overview-runs").replaceChildren(...markers);
+  }
+
   function paintLine() {
     const horizontal = state.view === "row";
     const { row, col } = coordinates(state.index);
@@ -319,7 +385,8 @@
     const first = Math.max(0, Math.min(position - Math.floor(count / 2), length - count));
     const items = $("line-detail");
     const focused = items.contains(document.activeElement) ? document.activeElement.dataset.index : null;
-    items.style.setProperty("--visible", count);
+    line.style.setProperty("--visible", count);
+    paintLineRuns(findLineRuns(base, step, length), length, first, count, horizontal);
 
     const buttons = [];
     for (let spot = first; spot < first + count; spot++) {

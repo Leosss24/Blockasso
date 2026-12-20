@@ -173,24 +173,44 @@ button:disabled { cursor: default; opacity: .44; }
   pointer-events: none;
 }
 
-.line { width: min(100%, 560px); display: grid; gap: 17px; }
+.line { --tile-gap: 4px; --tile-padding: 3px; width: min(100%, 900px); display: grid; gap: 9px; min-width: 0; }
 .line-caption { font-size: 15px; font-weight: 660; text-align: center; }
-.line-detail { display: grid; grid-template-columns: repeat(var(--visible), minmax(0, 1fr)); gap: 4px; }
-.line-cell { min-width: 0; display: grid; justify-items: center; gap: 7px; background: transparent; border: 0; color: var(--muted); padding: 3px; font: 11px ui-monospace, Consolas, monospace; }
+.line-strip { display: grid; justify-items: center; gap: 18px; min-width: 0; }
+.line-window { width: min(100%, 560px); min-width: 0; }
+.line-run-labels { display: flex; justify-content: center; flex-wrap: wrap; gap: 5px 8px; }
+.line-run-label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; max-width: 100%; padding: 3px 8px; border: 1px solid var(--control-border); border-radius: 6px; background: var(--panel); font-size: 12px; }
+.line-run-label::before { content: ""; width: 8px; height: 8px; border: 1px solid var(--pixel-border); border-radius: 2px; background: var(--run-color); }
+.line-run-label strong { color: var(--text); font-weight: 690; }
+.line-run-label span { color: var(--muted); font: 11px ui-monospace, Consolas, monospace; }
+.line-run-tracks, .line-detail { display: grid; grid-template-columns: repeat(var(--visible), minmax(0, 1fr)); gap: var(--tile-gap); }
+.line-run-tracks { margin: 4px 0 2px; grid-auto-rows: 6px; }
+.line-run-track { position: relative; margin-inline: var(--tile-padding); border: 1.5px solid var(--warning); border-block-end: 0; border-radius: 2px 2px 0 0; color: var(--warning); }
+.line-run-track::before, .line-run-track::after { position: absolute; inset-block-start: -8px; font: 12px/1 ui-monospace, Consolas, monospace; }
+.line-run-track[data-before="true"]::before { inset-inline-start: -9px; content: "←"; }
+.line-run-track[data-after="true"]::after { inset-inline-end: -9px; content: "→"; }
+.line-cell { min-width: 0; display: grid; justify-items: center; gap: 7px; background: transparent; border: 0; color: var(--muted); padding: 3px var(--tile-padding); font: 11px ui-monospace, Consolas, monospace; }
 .pixel-sample { position: relative; width: 100%; aspect-ratio: 1; outline: 1px solid var(--pixel-border); }
 .pixel-sample::before { position: absolute; content: ""; inset: 0; background-color: var(--pixel, transparent); }
 .line-cell[data-current="true"] .pixel-sample { outline: 2px solid var(--highlight); }
 .line-cell[data-current="true"] { color: var(--highlight); }
 .line-cell[data-done="true"] .pixel-sample::after { position: absolute; bottom: 1px; right: 3px; content: "✓"; color: #fff; text-shadow: 0 1px 3px #000, 0 0 3px #000; }
 .line-cell:hover { color: var(--text); }
-.line-overview { position: relative; height: 18px; cursor: crosshair; outline: 1px solid var(--pixel-border); }
+.line-overview { position: relative; width: 100%; height: 18px; cursor: crosshair; outline: 1px solid var(--pixel-border); }
 .line-overview canvas { position: absolute; inset: 0; }
+.line-overview-runs { position: absolute; inset: 0; pointer-events: none; }
+.line-overview-runs span { position: absolute; inset-block-end: 0; height: 2px; background: var(--warning); pointer-events: auto; }
 .line-overview > span { position: absolute; inset-block: 0; min-width: 3px; transform: translateX(-50%); outline: 1px solid var(--highlight); pointer-events: none; }
-.line[data-direction="column"] { width: auto; grid-template-columns: auto 21px; gap: 12px 24px; }
-.line[data-direction="column"] .line-caption { grid-column: 1 / -1; }
-.line[data-direction="column"] .line-detail { grid-template-columns: 1fr; gap: 3px; }
+.line[data-direction="column"] { --tile-gap: 3px; --column-tile: 42px; }
+.line[data-direction="column"] .line-strip { grid-template-columns: auto 21px; justify-content: center; justify-items: stretch; }
+.line[data-direction="column"] .line-window { width: auto; display: flex; gap: 8px; }
+.line[data-direction="column"] .line-detail { grid-template-columns: 1fr; grid-auto-rows: var(--column-tile); }
+.line[data-direction="column"] .line-run-tracks { width: 7px; margin: 0; grid-template-columns: 1fr; grid-template-rows: repeat(var(--visible), var(--column-tile)); }
+.line[data-direction="column"] .line-run-track { margin: 3px 0; border: 1.5px solid var(--warning); border-inline-end: 0; border-radius: 2px 0 0 2px; }
+.line[data-direction="column"] .line-run-track[data-before="true"]::before { inset: -10px auto auto -5px; content: "↑"; }
+.line[data-direction="column"] .line-run-track[data-after="true"]::after { inset: auto auto -10px -5px; content: "↓"; }
 .line[data-direction="column"] .line-cell { grid-template-columns: 36px 28px; align-items: center; text-align: right; }
 .line[data-direction="column"] .line-overview { height: auto; }
+.line[data-direction="column"] .line-overview-runs span { inset-block-end: auto; inset-inline-end: 0; width: 2px; }
 .line[data-direction="column"] .line-overview > span { inset-inline: 0; min-height: 3px; min-width: 0; transform: translateY(-50%); }
 
 .artwork-footer { display: flex; justify-content: space-between; gap: 12px; align-items: center; min-height: 50px; padding: 10px 24px; color: var(--muted); font-size: 12px; }
@@ -312,7 +332,7 @@ progress::-moz-progress-bar { background: var(--placed); }
   .file-actions .folder-icon { display: none; }
   .artwork-name h2 { font-size: 18px; }
   #view-options button { padding-inline: 8px; }
-  .line-cell { padding-inline: 1px; }
+  .line { --tile-padding: 1px; }
 }
 </style>
 </head>
@@ -370,10 +390,17 @@ progress::-moz-progress-bar { background: var(--placed); }
           </div>
           <div id="line" class="line" hidden>
             <p id="line-caption" class="line-caption"></p>
-            <div id="line-detail" class="line-detail"></div>
-            <div id="line-overview" class="line-overview" title="Saltar a un bloque de esta línea">
-              <canvas id="line-art" role="img" aria-label="Vista completa de la línea"></canvas>
-              <span id="line-cursor" aria-hidden="true"></span>
+            <div id="line-run-labels" class="line-run-labels" hidden></div>
+            <div class="line-strip">
+              <div class="line-window">
+                <div id="line-run-tracks" class="line-run-tracks" aria-hidden="true" hidden></div>
+                <div id="line-detail" class="line-detail"></div>
+              </div>
+              <div id="line-overview" class="line-overview" title="Saltar a un bloque de esta línea">
+                <canvas id="line-art" role="img" aria-label="Vista completa de la línea"></canvas>
+                <div id="line-overview-runs" class="line-overview-runs" aria-hidden="true"></div>
+                <span id="line-cursor" aria-hidden="true"></span>
+              </div>
             </div>
           </div>
         </div>
@@ -792,6 +819,12 @@ window.MosaicNBT = (() => {
   const $ = id => document.getElementById(id);
   const number = new Intl.NumberFormat("es-ES");
   const percent = new Intl.NumberFormat("es-ES", { style: "percent", maximumFractionDigits: 1 });
+  const lineColorNames = {
+    white: "blancos", orange: "naranjas", magenta: "magenta", light_blue: "azules claros",
+    yellow: "amarillos", lime: "verde lima", pink: "rosas", gray: "grises oscuros",
+    light_gray: "grises claros", cyan: "cian", purple: "morados", blue: "azules",
+    brown: "marrones", green: "verdes", red: "rojos", black: "negros",
+  };
   const placementTint = [130, 199, 150];
   const completedColors = colors.map(color => {
     if (!color.rgb) return color;
@@ -1092,6 +1125,66 @@ window.MosaicNBT = (() => {
     }));
   }
 
+  function findLineRuns(base, step, length) {
+    const runs = [];
+    let start = 0;
+    for (let stop = 1; stop <= length; stop++) {
+      const color = mosaic.cells[base + start * step];
+      if (stop < length && color === mosaic.cells[base + stop * step]) continue;
+      if (color && stop - start >= 6) runs.push({ start, stop, color: colors[color] });
+      start = stop;
+    }
+    return runs;
+  }
+
+  function paintLineRuns(runs, length, first, count, horizontal) {
+    const labels = [];
+    const tracks = [];
+    const markers = [];
+    const axis = horizontal ? "Columnas" : "Filas";
+    const end = first + count;
+    for (const { start, stop, color } of runs) {
+      const total = `${number.format(stop - start)} ${lineColorNames[color.key]}`;
+      const range = `${start + 1}–${stop}`;
+      const description = `${total} · ${axis} ${range}`;
+
+      const marker = document.createElement("span");
+      marker.title = description;
+      marker.style[horizontal ? "left" : "top"] = `${100 * start / length}%`;
+      marker.style[horizontal ? "width" : "height"] = `${100 * (stop - start) / length}%`;
+      markers.push(marker);
+
+      const from = Math.max(start, first);
+      const to = Math.min(stop, end);
+      if (from >= to) continue;
+
+      const label = document.createElement("span");
+      label.className = "line-run-label";
+      label.title = description;
+      label.style.setProperty("--run-color", color.css);
+      const name = document.createElement("strong");
+      name.textContent = total;
+      const positions = document.createElement("span");
+      positions.textContent = range;
+      label.append(name, positions);
+      labels.push(label);
+
+      const track = document.createElement("span");
+      track.className = "line-run-track";
+      track.dataset.before = String(start < first);
+      track.dataset.after = String(stop > end);
+      track.style[horizontal ? "gridColumn" : "gridRow"] = `${from - first + 1} / ${to - first + 1}`;
+      tracks.push(track);
+    }
+    const labelsContainer = $("line-run-labels");
+    labelsContainer.replaceChildren(...labels);
+    labelsContainer.hidden = labels.length === 0;
+    const tracksContainer = $("line-run-tracks");
+    tracksContainer.replaceChildren(...tracks);
+    tracksContainer.hidden = tracks.length === 0;
+    $("line-overview-runs").replaceChildren(...markers);
+  }
+
   function paintLine() {
     const horizontal = state.view === "row";
     const { row, col } = coordinates(state.index);
@@ -1104,7 +1197,8 @@ window.MosaicNBT = (() => {
     const first = Math.max(0, Math.min(position - Math.floor(count / 2), length - count));
     const items = $("line-detail");
     const focused = items.contains(document.activeElement) ? document.activeElement.dataset.index : null;
-    items.style.setProperty("--visible", count);
+    line.style.setProperty("--visible", count);
+    paintLineRuns(findLineRuns(base, step, length), length, first, count, horizontal);
 
     const buttons = [];
     for (let spot = first; spot < first + count; spot++) {
