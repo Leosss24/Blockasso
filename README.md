@@ -22,6 +22,8 @@ En **Voz del dictado** puedes elegir entre Dora y Álex. Ambas voces neuronales 
 
 En **Avance**, abre **Marcar filas o columnas** para registrar bloques ya colocados. Puedes indicar una línea o una selección como `2, 5-8, 12`. Usa **Desmarcar** para corregir una selección. El selector de la cabecera cambia entre los modos claro y oscuro.
 
+**Bloques pendientes**, dentro de **Avance**, muestra el total y los bloques que faltan de cada color en el NBT abierto. Las cantidades se actualizan con cada marca o corrección.
+
 ## Usar los atajos desde Minecraft
 
 En Windows, extrae el proyecto completo y ejecuta `Abrir guia con atajos.cmd`. En el navegador, pulsa **Activar atajos** antes de volver al juego. El lanzador se queda en el área de notificación de Windows. Desde su icono puedes volver a abrir la guía o cerrar los atajos.

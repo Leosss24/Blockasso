@@ -7,6 +7,9 @@
   const $ = id => document.getElementById(id);
   const number = new Intl.NumberFormat("es-ES");
   const percent = new Intl.NumberFormat("es-ES", { style: "percent", maximumFractionDigits: 1 });
+  const pendingColorOrder = colors.map((color, id) => ({ color, id }))
+    .filter(({ id }) => id !== 0)
+    .sort((a, b) => a.color.word.localeCompare(b.color.word, "es-ES"));
   const lineColorNames = {
     white: "blancos", orange: "naranjas", magenta: "magenta", light_blue: "azules claros",
     yellow: "amarillos", lime: "verde lima", pink: "rosas", gray: "grises oscuros",
@@ -105,16 +108,21 @@
         // A damaged record can be replaced as soon as the user resumes work.
       }
     }
-    const placed = mosaic.cells.reduce((sum, color, index) => {
-      const isDone = done[index >> 3] & (1 << (index & 7));
-      return sum + Number(Boolean(color && isDone));
-    }, 0);
+    const pending = new Uint32Array(colors.length);
+    let placed = 0;
+    for (let index = 0; index < mosaic.cells.length; index++) {
+      const color = mosaic.cells[index];
+      if (!color) continue;
+      if (done[index >> 3] & (1 << (index & 7))) placed++;
+      else pending[color]++;
+    }
     const direction = saved.direction === "column" ? "column" : "row";
     const lineCount = direction === "row" ? mosaic.height : mosaic.width;
     const view = saved.view === "sequence" ? "progress" : saved.view;
     return {
       done,
       placed,
+      pending,
       index: Number.isInteger(saved.index) && saved.index >= 0 && saved.index < mosaic.cells.length ? saved.index : 0,
       direction,
       view: ["all", "row", "column", "progress"].includes(view) ? view : "all",
@@ -151,10 +159,12 @@
   }
 
   function updateDone(index, done) {
-    if (!mosaic.cells[index] || isDone(index) === done) return false;
+    const color = mosaic.cells[index];
+    if (!color || isDone(index) === done) return false;
     const byte = index >> 3;
     state.done[byte] ^= 1 << (index & 7);
     state.placed += done ? 1 : -1;
+    state.pending[color] += done ? -1 : 1;
     if (!done && state.awaitingLine && index === state.index) {
       state.awaitingLine = false;
       stopPreview();
@@ -271,9 +281,29 @@
     return `Fila ${row + 1} · Columna ${col + 1}`;
   }
 
-  function colorName(index) {
-    const { word } = colors[mosaic.cells[index]];
+  function colorName({ word }) {
     return word[0].toLocaleUpperCase("es-ES") + word.slice(1);
+  }
+
+  function renderPendingBlocks() {
+    const items = [];
+    for (const { color, id } of pendingColorOrder) {
+      const remaining = state.pending[id];
+      if (!remaining) continue;
+      const item = document.createElement("li");
+      item.style.setProperty("--pending-swatch", color.css);
+      const label = document.createElement("span");
+      label.textContent = colorName(color);
+      const count = document.createElement("strong");
+      count.textContent = number.format(remaining);
+      item.append(label, count);
+      items.push(item);
+    }
+    $("pending-blocks").hidden = false;
+    $("pending-total").textContent = number.format(mosaic.blocks - state.placed);
+    $("pending-list").replaceChildren(...items);
+    $("pending-list").hidden = items.length === 0;
+    $("pending-empty").hidden = items.length !== 0;
   }
 
   function paintMap() {
@@ -496,7 +526,7 @@
     if (!$("line").hidden) paintLine();
     $("swatch").style.setProperty("--swatch", pixel.css);
     $("swatch").dataset.solid = String(Boolean(pixel.rgb));
-    $("color-name").textContent = colorName(state.index);
+    $("color-name").textContent = colorName(pixel);
     $("block-position").textContent = positionLabel(state.index);
     $("playback-status").textContent = run
       ? run.audible ? "Dictando" : "En marcha"
@@ -520,6 +550,7 @@
     $("progress").value = state.placed;
     $("percent").textContent = percent.format(state.placed / mosaic.blocks);
     $("count").textContent = `${number.format(state.placed)} de ${number.format(mosaic.blocks)} bloques`;
+    renderPendingBlocks();
   }
 
   function mount(artwork) {

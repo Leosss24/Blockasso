@@ -269,8 +269,16 @@ progress::-webkit-progress-bar { background: var(--track); }
 progress::-webkit-progress-value { background: var(--placed); }
 progress::-moz-progress-bar { background: var(--placed); }
 .progress-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 10px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.bulk-progress { border-top: 1px solid var(--border); margin-top: 13px; padding-top: 12px; }
-.bulk-progress summary { cursor: pointer; font-size: 13px; font-weight: 650; }
+.bulk-progress, .pending-blocks { border-top: 1px solid var(--border); margin-top: 13px; padding-top: 12px; }
+.bulk-progress summary, .pending-blocks summary { cursor: pointer; font-size: 13px; font-weight: 650; }
+.pending-blocks summary { position: relative; padding-inline-end: 8ch; }
+#pending-total { position: absolute; inset-inline-end: 0; color: var(--emphasis); font-variant-numeric: tabular-nums; }
+.pending-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 5px 8px; padding: 0; margin: 10px 0 0; list-style: none; }
+.pending-list li { display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; align-items: center; gap: 6px; min-width: 0; padding: 5px 7px; border: 1px solid var(--border); border-radius: 6px; background: var(--input); font-size: 12px; }
+.pending-list li::before { content: ""; width: 9px; height: 9px; border: 1px solid var(--pixel-border); border-radius: 2px; background: var(--pending-swatch); }
+.pending-list li span { overflow-wrap: anywhere; }
+.pending-list li strong { color: var(--emphasis); font-variant-numeric: tabular-nums; }
+.pending-empty { margin-top: 9px; color: var(--muted); font-size: 12px; }
 .bulk-fields { display: grid; grid-template-columns: minmax(84px, .7fr) minmax(0, 1.3fr); gap: 9px; margin-top: 12px; }
 .bulk-fields label { min-width: 0; color: var(--muted); font-size: 12px; }
 .bulk-fields :is(input, select) { margin-top: 5px; font-size: 14px; }

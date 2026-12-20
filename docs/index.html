@@ -277,8 +277,16 @@ progress::-webkit-progress-bar { background: var(--track); }
 progress::-webkit-progress-value { background: var(--placed); }
 progress::-moz-progress-bar { background: var(--placed); }
 .progress-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 10px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.bulk-progress { border-top: 1px solid var(--border); margin-top: 13px; padding-top: 12px; }
-.bulk-progress summary { cursor: pointer; font-size: 13px; font-weight: 650; }
+.bulk-progress, .pending-blocks { border-top: 1px solid var(--border); margin-top: 13px; padding-top: 12px; }
+.bulk-progress summary, .pending-blocks summary { cursor: pointer; font-size: 13px; font-weight: 650; }
+.pending-blocks summary { position: relative; padding-inline-end: 8ch; }
+#pending-total { position: absolute; inset-inline-end: 0; color: var(--emphasis); font-variant-numeric: tabular-nums; }
+.pending-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 5px 8px; padding: 0; margin: 10px 0 0; list-style: none; }
+.pending-list li { display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; align-items: center; gap: 6px; min-width: 0; padding: 5px 7px; border: 1px solid var(--border); border-radius: 6px; background: var(--input); font-size: 12px; }
+.pending-list li::before { content: ""; width: 9px; height: 9px; border: 1px solid var(--pixel-border); border-radius: 2px; background: var(--pending-swatch); }
+.pending-list li span { overflow-wrap: anywhere; }
+.pending-list li strong { color: var(--emphasis); font-variant-numeric: tabular-nums; }
+.pending-empty { margin-top: 9px; color: var(--muted); font-size: 12px; }
 .bulk-fields { display: grid; grid-template-columns: minmax(84px, .7fr) minmax(0, 1.3fr); gap: 9px; margin-top: 12px; }
 .bulk-fields label { min-width: 0; color: var(--muted); font-size: 12px; }
 .bulk-fields :is(input, select) { margin-top: 5px; font-size: 14px; }
@@ -499,6 +507,11 @@ progress::-moz-progress-bar { background: var(--placed); }
             <span id="count">0 bloques colocados</span>
             <span id="save-status">Guardado en este navegador</span>
           </div>
+          <details id="pending-blocks" class="pending-blocks" hidden>
+            <summary>Bloques pendientes <strong id="pending-total"></strong></summary>
+            <ul id="pending-list" class="pending-list" role="list"></ul>
+            <p id="pending-empty" class="pending-empty" hidden>Mosaico completado.</p>
+          </details>
           <details class="bulk-progress">
             <summary>Marcar filas o columnas</summary>
             <form id="bulk-progress">
@@ -819,6 +832,9 @@ window.MosaicNBT = (() => {
   const $ = id => document.getElementById(id);
   const number = new Intl.NumberFormat("es-ES");
   const percent = new Intl.NumberFormat("es-ES", { style: "percent", maximumFractionDigits: 1 });
+  const pendingColorOrder = colors.map((color, id) => ({ color, id }))
+    .filter(({ id }) => id !== 0)
+    .sort((a, b) => a.color.word.localeCompare(b.color.word, "es-ES"));
   const lineColorNames = {
     white: "blancos", orange: "naranjas", magenta: "magenta", light_blue: "azules claros",
     yellow: "amarillos", lime: "verde lima", pink: "rosas", gray: "grises oscuros",
@@ -917,16 +933,21 @@ window.MosaicNBT = (() => {
         // A damaged record can be replaced as soon as the user resumes work.
       }
     }
-    const placed = mosaic.cells.reduce((sum, color, index) => {
-      const isDone = done[index >> 3] & (1 << (index & 7));
-      return sum + Number(Boolean(color && isDone));
-    }, 0);
+    const pending = new Uint32Array(colors.length);
+    let placed = 0;
+    for (let index = 0; index < mosaic.cells.length; index++) {
+      const color = mosaic.cells[index];
+      if (!color) continue;
+      if (done[index >> 3] & (1 << (index & 7))) placed++;
+      else pending[color]++;
+    }
     const direction = saved.direction === "column" ? "column" : "row";
     const lineCount = direction === "row" ? mosaic.height : mosaic.width;
     const view = saved.view === "sequence" ? "progress" : saved.view;
     return {
       done,
       placed,
+      pending,
       index: Number.isInteger(saved.index) && saved.index >= 0 && saved.index < mosaic.cells.length ? saved.index : 0,
       direction,
       view: ["all", "row", "column", "progress"].includes(view) ? view : "all",
@@ -963,10 +984,12 @@ window.MosaicNBT = (() => {
   }
 
   function updateDone(index, done) {
-    if (!mosaic.cells[index] || isDone(index) === done) return false;
+    const color = mosaic.cells[index];
+    if (!color || isDone(index) === done) return false;
     const byte = index >> 3;
     state.done[byte] ^= 1 << (index & 7);
     state.placed += done ? 1 : -1;
+    state.pending[color] += done ? -1 : 1;
     if (!done && state.awaitingLine && index === state.index) {
       state.awaitingLine = false;
       stopPreview();
@@ -1083,9 +1106,29 @@ window.MosaicNBT = (() => {
     return `Fila ${row + 1} · Columna ${col + 1}`;
   }
 
-  function colorName(index) {
-    const { word } = colors[mosaic.cells[index]];
+  function colorName({ word }) {
     return word[0].toLocaleUpperCase("es-ES") + word.slice(1);
+  }
+
+  function renderPendingBlocks() {
+    const items = [];
+    for (const { color, id } of pendingColorOrder) {
+      const remaining = state.pending[id];
+      if (!remaining) continue;
+      const item = document.createElement("li");
+      item.style.setProperty("--pending-swatch", color.css);
+      const label = document.createElement("span");
+      label.textContent = colorName(color);
+      const count = document.createElement("strong");
+      count.textContent = number.format(remaining);
+      item.append(label, count);
+      items.push(item);
+    }
+    $("pending-blocks").hidden = false;
+    $("pending-total").textContent = number.format(mosaic.blocks - state.placed);
+    $("pending-list").replaceChildren(...items);
+    $("pending-list").hidden = items.length === 0;
+    $("pending-empty").hidden = items.length !== 0;
   }
 
   function paintMap() {
@@ -1308,7 +1351,7 @@ window.MosaicNBT = (() => {
     if (!$("line").hidden) paintLine();
     $("swatch").style.setProperty("--swatch", pixel.css);
     $("swatch").dataset.solid = String(Boolean(pixel.rgb));
-    $("color-name").textContent = colorName(state.index);
+    $("color-name").textContent = colorName(pixel);
     $("block-position").textContent = positionLabel(state.index);
     $("playback-status").textContent = run
       ? run.audible ? "Dictando" : "En marcha"
@@ -1332,6 +1375,7 @@ window.MosaicNBT = (() => {
     $("progress").value = state.placed;
     $("percent").textContent = percent.format(state.placed / mosaic.blocks);
     $("count").textContent = `${number.format(state.placed)} de ${number.format(mosaic.blocks)} bloques`;
+    renderPendingBlocks();
   }
 
   function mount(artwork) {
