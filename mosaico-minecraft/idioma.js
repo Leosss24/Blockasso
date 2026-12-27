@@ -91,6 +91,10 @@ globalThis.BlockassoLanguage = (() => {
     "Cuadrícula de la forma": "Shape grid", "Vista 3D de los bloques": "3D view of the blocks",
     "Controles de la vista 3D": "3D view controls", "Girar a la izquierda": "Rotate left", "Girar a la derecha": "Rotate right",
     Alejar: "Zoom out", Acercar: "Zoom in", Restablecer: "Reset", "Restablecer la vista 3D": "Reset 3D view",
+    "Zoom del plano": "Plan zoom controls", "Nivel de zoom": "Zoom level", Encuadrar: "Fit", "Encuadrar la figura": "Fit the shape",
+    "Arrastra para desplazar · Rueda o +/− para acercar y alejar": "Drag to pan · Scroll or use +/− to zoom",
+    "Con el plano seleccionado, usa las flechas para desplazar, más y menos para el zoom e Inicio para encuadrar.":
+      "With the plan focused, use the arrows to pan, plus and minus to zoom, and Home to fit the shape.",
     "Arrastra para girar · Rueda o +/− para acercar y alejar": "Drag to rotate · Scroll or use +/− to zoom",
     "Con el visor seleccionado, usa las flechas para girar, más y menos para el zoom e Inicio para restablecer la vista.":
       "With the viewer focused, use the arrows to rotate, plus and minus to zoom, and Home to reset the view.",

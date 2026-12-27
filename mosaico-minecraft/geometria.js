@@ -37,32 +37,36 @@ globalThis.BlockassoGeometry = (() => {
     const half = (x, y) => disk(x, y) && x * sin + y * cos <= reach + epsilon;
     const inside = type === "semicircle" ? half : disk;
     const neighbors = joinBlocks ? joinedSteps2D : steps2D;
-    const points = [];
-    let nearest;
-    let distance = Infinity;
+    const cells = new Uint8Array(size * size);
+    const arc = type === "arc";
+    let count = 0;
+    let left = size, top = size, right = 0, bottom = 0;
 
     for (let y = -radius; y <= radius; y++) {
       for (let x = -radius; x <= radius; x++) {
         if (!inside(x, y)) continue;
-        const boundary = neighbors.some(([dx, dy]) => !inside(x + dx, y + dy));
-        if (type === "arc") {
-          if (!boundary) continue;
-          const error = Math.abs(modulo(heading(x, y) - start - sweep / 2 + 180, 360) - 180);
-          if (error < distance) { distance = error; nearest = [x, y]; }
-          if (!arcIntersectsCell(x, y, start, sweep)) continue;
-        } else if (!filled && !boundary) continue;
-        points.push([x, y]);
+        if ((arc || !filled) && !neighbors.some(([dx, dy]) => !inside(x + dx, y + dy))) continue;
+        if (arc && !arcIntersectsCell(x, y, start, sweep)) continue;
+        const col = x + radius, row = y + radius;
+        cells[row * size + col] = 1;
+        left = Math.min(left, col);
+        top = Math.min(top, row);
+        right = Math.max(right, col);
+        bottom = Math.max(bottom, row);
+        count++;
       }
     }
 
-    if (!points.length) points.push(nearest);
-    const xs = points.map(([x]) => x);
-    const ys = points.map(([, y]) => y);
-    const left = Math.min(...xs), top = Math.min(...ys);
-    const width = Math.max(...xs) - left + 1, height = Math.max(...ys) - top + 1;
+    const axes = { columnAxis: "X", rowAxis: "Z" };
+    if (!count) return { width: 1, height: 1, data: Uint8Array.of(1), count: 1, ...axes };
+    const width = right - left + 1, height = bottom - top + 1;
+    if (width === size && height === size) return { width, height, data: cells, count, ...axes };
     const data = new Uint8Array(width * height);
-    for (const [x, y] of points) data[(y - top) * width + x - left] = 1;
-    return { width, height, data, count: points.length, columnAxis: "X", rowAxis: "Z" };
+    for (let row = 0; row < height; row++) {
+      const start = (top + row) * size + left;
+      data.set(cells.subarray(start, start + width), row * width);
+    }
+    return { width, height, data, count, ...axes };
   }
 
   function profile(length) {

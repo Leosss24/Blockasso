@@ -2,8 +2,8 @@
 
 (() => {
   const { flatShape, volumeShape, slice, lineRuns } = BlockassoGeometry;
-  const { grid, orbit } = BlockassoShapeView;
-  const { t, number } = BlockassoLanguage;
+  const { grid, orbit, planeLayout } = BlockassoShapeView;
+  const { t, number, percent } = BlockassoLanguage;
   const $ = id => document.getElementById(id);
   const names = {
     "2d": { circle: "Círculo", semicircle: "Semicírculo", arc: "Arco" },
@@ -16,8 +16,10 @@
   const mosaicPage = $("mosaic-workspace");
   const shapesPage = $("shapes-workspace");
   const modelCanvas = $("shape-isometric");
+  const planCanvas = $("shape-grid");
   const joinBlocks = $("shape-join-blocks");
   const initialCamera = { yaw: Math.PI / 4, pitch: Math.PI / 6, zoom: 1, offsetX: 0, offsetY: 0 };
+  const initialPlanCamera = { zoom: 1, offsetX: 0, offsetY: 0 };
   const pitchLimit = 85 * Math.PI / 180;
   const minZoom = .5, maxZoom = 5;
   const modeButtons = [...document.querySelectorAll("[data-mode]")];
@@ -31,11 +33,14 @@
   let layer = 1;
   let line = 1;
   let camera = { ...initialCamera };
+  let planCamera = { ...initialPlanCamera };
   let drag;
+  let planDrag;
   let geometry;
   let plane;
   let frame;
   let orbitFrame = null;
+  let planFrame = null;
 
   const is3D = () => dimension === "3d";
   const lineLimit = () => direction === "row" ? plane.height : plane.width;
@@ -101,7 +106,13 @@
       : `${t(direction === "row" ? "Fila" : "Columna")} ${line}`;
     $("shape-view-options").hidden = !is3D();
     $("shape-layer-controls").hidden = !is3D();
+    $("shape-plan-controls").hidden = is3D();
+    $("shape-plan-hint").hidden = is3D();
     $("shape-plane").hidden = model;
+    $("shape-plane").classList.toggle("zoomable", !is3D());
+    planCanvas.tabIndex = is3D() ? -1 : 0;
+    if (is3D()) planCanvas.removeAttribute("aria-describedby");
+    else planCanvas.setAttribute("aria-describedby", "shape-plan-hint shape-plan-keys");
     $("shape-model").hidden = !model;
     choose(viewButtons, "shapeView", view);
 
@@ -117,7 +128,8 @@
     else {
       $("shape-horizontal-axis").textContent = `${plane.columnAxis} →`;
       $("shape-vertical-axis").textContent = `${plane.rowAxis === "Y" ? "↑" : "↓"} ${plane.rowAxis}`;
-      grid($("shape-grid"), plane, direction, line);
+      if (is3D()) grid(planCanvas, plane, direction, line);
+      else requestPlan();
     }
     paintGuide();
   }
@@ -133,7 +145,11 @@
 
   function rebuild(centerLine = false) {
     const options = { ...settings[dimension], joinBlocks: joinBlocks.checked };
-    geometry = is3D() ? volumeShape(options) : flatShape(options);
+    const updated = is3D() ? volumeShape(options) : flatShape(options);
+    if (!is3D() && (centerLine || updated.width !== geometry?.width || updated.height !== geometry?.height)) {
+      planCamera = { ...initialPlanCamera };
+    }
+    geometry = updated;
     updatePlane(centerLine);
   }
 
@@ -228,18 +244,149 @@
   function setLine(value) {
     line = Math.max(1, Math.min(lineLimit(), value));
     view = "plane";
+    if (!is3D()) {
+      const layout = planeLayout(planCanvas, plane, planCamera);
+      const row = direction === "row";
+      const size = row ? layout.height : layout.width;
+      const position = (row ? layout.y : layout.x) + (line - .5) * layout.scale;
+      if (position < 0 || position >= size) {
+        const distance = size / 2 - position;
+        panPlan(row ? 0 : distance, row ? distance : 0);
+      }
+    }
     render();
   }
   $("shape-line").addEventListener("change", event => setLine(bounded(event.target, line)));
   $("shape-line-prev").addEventListener("click", () => setLine(line - 1));
   $("shape-line-next").addEventListener("click", () => setLine(line + 1));
-  $("shape-grid").addEventListener("click", event => {
-    const rect = event.currentTarget.getBoundingClientRect();
+  planCanvas.addEventListener("click", event => {
+    if (!is3D()) return;
+    const rect = planCanvas.getBoundingClientRect();
     const row = direction === "row";
     const position = row ? (event.clientY - rect.top) / rect.height : (event.clientX - rect.left) / rect.width;
     const index = Math.floor(position * lineLimit());
     setLine(row && plane.rowAxis === "Y" ? plane.height - index : index + 1);
   });
+
+  function selectPlanLine(event) {
+    const rect = planCanvas.getBoundingClientRect();
+    const layout = planeLayout(planCanvas, plane, planCamera);
+    const x = Math.floor((event.clientX - rect.left - layout.x) / layout.scale);
+    const y = Math.floor((event.clientY - rect.top - layout.y) / layout.scale);
+    if (x >= 0 && x < plane.width && y >= 0 && y < plane.height) setLine((direction === "row" ? y : x) + 1);
+  }
+
+  function requestPlan() {
+    if (planFrame !== null) return;
+    planFrame = requestAnimationFrame(() => {
+      planFrame = null;
+      if (shapesPage.hidden || is3D() || !plane) return;
+      const layout = planeLayout(planCanvas, plane, planCamera);
+      grid(planCanvas, plane, direction, line, layout);
+      $("shape-plan-scale").textContent = percent(layout.zoom);
+      $("shape-plan-out").disabled = layout.zoom <= 1;
+      $("shape-plan-in").disabled = layout.zoom >= layout.maxZoom;
+    });
+  }
+
+  function movePlanCamera(zoom, offsetX, offsetY) {
+    const bounded = planeLayout(planCanvas, plane, { zoom, offsetX, offsetY });
+    planCamera = { zoom: bounded.zoom, offsetX: bounded.offsetX, offsetY: bounded.offsetY };
+    requestPlan();
+  }
+
+  function zoomPlan(factor, anchorX = 0, anchorY = 0) {
+    const layout = planeLayout(planCanvas, plane, planCamera);
+    const zoom = Math.max(1, Math.min(layout.maxZoom, layout.zoom * factor));
+    const shift = 1 / (layout.base * zoom) - 1 / layout.scale;
+    movePlanCamera(zoom, layout.offsetX + anchorX * shift, layout.offsetY + anchorY * shift);
+  }
+
+  function zoomPlanFromGuide(factor) {
+    const layout = planeLayout(planCanvas, plane, planCamera);
+    const row = direction === "row";
+    const across = row ? layout.height : layout.width;
+    const along = row ? layout.width : layout.height;
+    const position = (row ? layout.y : layout.x) + (line - .5) * layout.scale;
+    if (position < 0 || position >= across) { zoomPlan(factor); return; }
+    const start = row ? layout.x : layout.y;
+    let anchor = along / 2;
+    let distance = Infinity;
+    for (const [first, last] of lineRuns(plane, direction, line).ranges) {
+      const low = Math.max(0, start + (first - .5) * layout.scale);
+      const high = Math.min(along, start + (last - .5) * layout.scale);
+      if (low > high) continue;
+      const candidate = Math.max(low, Math.min(high, along / 2));
+      const difference = Math.abs(candidate - along / 2);
+      if (difference < distance) {
+        anchor = candidate;
+        distance = difference;
+      }
+    }
+    const x = (row ? anchor : position) - layout.width / 2;
+    const y = (row ? position : anchor) - layout.height / 2;
+    zoomPlan(factor, x, y);
+  }
+
+  function panPlan(dx, dy) {
+    const layout = planeLayout(planCanvas, plane, planCamera);
+    movePlanCamera(layout.zoom, layout.offsetX + dx / layout.scale, layout.offsetY + dy / layout.scale);
+  }
+
+  function fitPlan() {
+    planCamera = { ...initialPlanCamera };
+    requestPlan();
+  }
+
+  planCanvas.addEventListener("pointerdown", event => {
+    if (is3D() || planDrag || event.button !== 0) return;
+    planDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+    planCanvas.setPointerCapture(event.pointerId);
+  });
+  window.addEventListener("pointermove", event => {
+    if (planDrag?.id !== event.pointerId) return;
+    if (is3D() || !(event.buttons & 1)) { stopPlanDrag(event); return; }
+    const dx = event.clientX - planDrag.x, dy = event.clientY - planDrag.y;
+    if (!planDrag.moved && Math.hypot(dx, dy) < 4) return;
+    planDrag.moved = true;
+    planCanvas.classList.add("dragging");
+    panPlan(dx, dy);
+    planDrag.x = event.clientX;
+    planDrag.y = event.clientY;
+  });
+  function stopPlanDrag(event) {
+    if (!planDrag || (event.type !== "blur" && planDrag.id !== event.pointerId)) return;
+    const select = event.type === "pointerup" && !planDrag.moved && !is3D() && !shapesPage.hidden;
+    planDrag = null;
+    planCanvas.classList.remove("dragging");
+    if (select) selectPlanLine(event);
+  }
+  for (const name of ["pointerup", "pointercancel", "blur"]) window.addEventListener(name, stopPlanDrag);
+  planCanvas.addEventListener("lostpointercapture", stopPlanDrag);
+  planCanvas.addEventListener("wheel", event => {
+    if (is3D() || event.ctrlKey || !event.deltaY) return;
+    event.preventDefault();
+    const rect = planCanvas.getBoundingClientRect();
+    const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
+    zoomPlan(Math.exp(-event.deltaY * units * .0024),
+      event.clientX - rect.left - rect.width / 2, event.clientY - rect.top - rect.height / 2);
+  }, { passive: false });
+
+  const planKeys = {
+    ArrowLeft: () => panPlan(40, 0), ArrowRight: () => panPlan(-40, 0),
+    ArrowUp: () => panPlan(0, 40), ArrowDown: () => panPlan(0, -40),
+    "+": () => zoomPlanFromGuide(1.5), "-": () => zoomPlanFromGuide(1 / 1.5), Home: fitPlan,
+  };
+  planCanvas.addEventListener("keydown", event => {
+    if (is3D() || event.ctrlKey || event.altKey || event.metaKey || !Object.hasOwn(planKeys, event.key)) return;
+    event.preventDefault();
+    planKeys[event.key]();
+  });
+  $("shape-plan-in").addEventListener("click", () => zoomPlanFromGuide(1.5));
+  $("shape-plan-out").addEventListener("click", () => zoomPlanFromGuide(1 / 1.5));
+  $("shape-plan-reset").addEventListener("click", fitPlan);
+  new ResizeObserver(requestPlan).observe(planCanvas);
+
   function requestOrbit() {
     if (orbitFrame !== null) return;
     orbitFrame = requestAnimationFrame(() => {

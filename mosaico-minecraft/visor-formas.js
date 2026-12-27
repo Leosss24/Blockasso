@@ -1,41 +1,113 @@
 "use strict";
 
 globalThis.BlockassoShapeView = (() => {
-  function grid(canvas, plane, direction, line) {
+  function resizeCanvas(canvas, width, height) {
+    const density = Math.min(devicePixelRatio || 1, 2, Math.sqrt(4_000_000 / (width * height)));
+    const pixelWidth = Math.round(width * density), pixelHeight = Math.round(height * density);
+    if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+    if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    return ctx;
+  }
+
+  function planeLayout(canvas, plane, camera) {
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    const usableWidth = Math.max(1, width - 36), usableHeight = Math.max(1, height - 36);
+    const base = Math.min(27, usableWidth / plane.width, usableHeight / plane.height);
+    const maxZoom = 64 / base;
+    const zoom = Math.max(1, Math.min(maxZoom, camera.zoom));
+    const scale = base * zoom;
+    const limitX = Math.max(0, (plane.width - usableWidth / scale) / 2);
+    const limitY = Math.max(0, (plane.height - usableHeight / scale) / 2);
+    const offsetX = Math.max(-limitX, Math.min(limitX, camera.offsetX));
+    const offsetY = Math.max(-limitY, Math.min(limitY, camera.offsetY));
+    return {
+      width, height, zoom, maxZoom, base, scale, offsetX, offsetY,
+      x: width / 2 + (offsetX - plane.width / 2) * scale,
+      y: height / 2 + (offsetY - plane.height / 2) * scale,
+    };
+  }
+
+  function grid(canvas, plane, direction, line, layout) {
     const root = getComputedStyle(document.documentElement);
     const { width, height, data, rowAxis } = plane;
-    const unit = 20;
-    canvas.width = width * unit;
-    canvas.height = height * unit;
-    canvas.style.setProperty("--plane-aspect", width / height);
-    canvas.style.setProperty("--plane-width", `${Math.max(120, width * 27)}px`);
-    const ctx = canvas.getContext("2d");
+    let ctx;
+    if (layout) {
+      if (!layout.width || !layout.height) return;
+      ctx = resizeCanvas(canvas, layout.width, layout.height);
+    } else {
+      const scale = 20;
+      canvas.width = width * scale;
+      canvas.height = height * scale;
+      canvas.style.setProperty("--plane-aspect", width / height);
+      canvas.style.setProperty("--plane-width", `${Math.max(120, width * 27)}px`);
+      layout = { width: canvas.width, height: canvas.height, scale, x: 0, y: 0 };
+      ctx = canvas.getContext("2d");
+    }
+
+    const { x, y, scale, width: viewportWidth, height: viewportHeight } = layout;
+    const firstX = Math.max(0, Math.floor(-x / scale));
+    const lastX = Math.min(width, Math.ceil((viewportWidth - x) / scale));
+    const firstY = Math.max(0, Math.floor(-y / scale));
+    const lastY = Math.min(height, Math.ceil((viewportHeight - y) / scale));
+    const pixelX = canvas.width / viewportWidth, pixelY = canvas.height / viewportHeight;
+    const screenX = col => Math.round((x + col * scale) * pixelX) / pixelX;
+    const screenY = row => Math.round((y + row * scale) * pixelY) / pixelY;
+    const rect = (col, row, endCol, endRow) => {
+      const left = screenX(col), top = screenY(row);
+      ctx.fillRect(left, top, screenX(endCol) - left, screenY(endRow) - top);
+    };
+
     const row = direction === "row";
     const selected = row && rowAxis === "Y" ? height - line : line - 1;
-    const block = root.getPropertyValue("--shape-voxel");
-    const active = root.getPropertyValue("--shape-active");
+    ctx.fillStyle = root.getPropertyValue("--input");
+    rect(0, 0, width, height);
     ctx.fillStyle = root.getPropertyValue("--shape-track");
-    ctx.fillRect(row ? 0 : selected * unit, row ? selected * unit : 0,
-      row ? width * unit : unit, row ? unit : height * unit);
+    if (row && selected >= firstY && selected < lastY) rect(firstX, selected, lastX, selected + 1);
+    if (!row && selected >= firstX && selected < lastX) rect(selected, firstY, selected + 1, lastY);
 
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        if (!data[y * width + x]) continue;
-        ctx.fillStyle = (row ? y : x) === selected ? active : block;
-        ctx.fillRect(x * unit, y * unit, unit, unit);
+    // Paint each occupied run together, including on densely filled large planes.
+    ctx.fillStyle = root.getPropertyValue("--shape-voxel");
+    for (let r = firstY; r < lastY; r++) {
+      let start = firstX;
+      while (start < lastX) {
+        if (!data[r * width + start]) { start++; continue; }
+        let end = start + 1;
+        while (end < lastX && data[r * width + end]) end++;
+        rect(start, r, end, r + 1);
+        start = end;
+      }
+    }
+    ctx.fillStyle = root.getPropertyValue("--shape-active");
+    if (row && selected >= firstY && selected < lastY) {
+      for (let c = firstX; c < lastX; c++) {
+        if (data[selected * width + c]) rect(c, selected, c + 1, selected + 1);
+      }
+    }
+    if (!row && selected >= firstX && selected < lastX) {
+      for (let r = firstY; r < lastY; r++) {
+        if (data[r * width + selected]) rect(selected, r, selected + 1, r + 1);
       }
     }
 
     ctx.strokeStyle = root.getPropertyValue("--shape-grid");
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = 0; x < width; x++) {
-      ctx.moveTo(x * unit + .5, 0);
-      ctx.lineTo(x * unit + .5, canvas.height);
+    ctx.lineWidth = 1 / pixelX;
+    if (scale < 5) {
+      ctx.strokeRect(screenX(0), screenY(0), screenX(width) - screenX(0), screenY(height) - screenY(0));
+      return;
     }
-    for (let y = 0; y < height; y++) {
-      ctx.moveTo(0, y * unit + .5);
-      ctx.lineTo(canvas.width, y * unit + .5);
+    ctx.beginPath();
+    for (let c = firstX; c <= lastX; c++) {
+      const px = screenX(c) + .5 / pixelX;
+      ctx.moveTo(px, screenY(firstY));
+      ctx.lineTo(px, screenY(lastY));
+    }
+    for (let r = firstY; r <= lastY; r++) {
+      const py = screenY(r) + .5 / pixelY;
+      ctx.moveTo(screenX(firstX), py);
+      ctx.lineTo(screenX(lastX), py);
     }
     ctx.stroke();
   }
@@ -85,13 +157,7 @@ globalThis.BlockassoShapeView = (() => {
   function orbit(canvas, volume, camera, axis, layer) {
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (!width || !height) return;
-    const density = Math.min(devicePixelRatio || 1, 2, Math.sqrt(4_000_000 / (width * height)));
-    const pixelWidth = Math.round(width * density), pixelHeight = Math.round(height * density);
-    if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
-    if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
-    const ctx = canvas.getContext("2d");
-    ctx.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
-    ctx.clearRect(0, 0, width, height);
+    const ctx = resizeCanvas(canvas, width, height);
 
     const sinYaw = Math.sin(camera.yaw), cosYaw = Math.cos(camera.yaw);
     const sinPitch = Math.sin(camera.pitch), cosPitch = Math.cos(camera.pitch);
@@ -142,5 +208,5 @@ globalThis.BlockassoShapeView = (() => {
     }
   }
 
-  return { grid, orbit };
+  return { grid, orbit, planeLayout };
 })();

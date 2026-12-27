@@ -336,6 +336,15 @@ progress::-moz-progress-bar { background: var(--placed); }
   background: var(--input);
   cursor: crosshair;
 }
+.shape-plane.zoomable canvas {
+  width: 100%; height: max(320px, calc(var(--stage-height) - var(--stage-inset)));
+  background: transparent; border: 0; image-rendering: auto;
+  cursor: grab; touch-action: none; user-select: none;
+}
+.shape-plane.zoomable canvas.dragging { cursor: grabbing; }
+.shape-plan-controls { display: flex; align-items: center; gap: 5px; }
+.shape-plan-controls button { min-width: 34px; min-height: 34px; padding-inline: 8px; }
+.shape-plan-controls output { min-width: 48px; color: var(--muted); font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
 .shape-axis { position: absolute; color: var(--muted); font: 11px ui-monospace, Consolas, monospace; pointer-events: none; }
 .shape-axis-horizontal { inset-block-start: -19px; }
 .shape-axis-vertical { inset-block-end: -18px; }
@@ -417,7 +426,7 @@ progress::-moz-progress-bar { background: var(--placed); }
   .brand h1 canvas { width: 146px; max-width: 100%; height: auto; }
   .artwork-heading, .artwork-footer { padding-inline: 16px; }
   .shape-stage { padding-block: 36px; }
-  .shape-model canvas { height: clamp(245px, 72vw, 500px); }
+  .shape-model canvas, .shape-plane.zoomable canvas { height: clamp(245px, 72vw, 500px); }
 }
 
 @media (max-width: 700px) {

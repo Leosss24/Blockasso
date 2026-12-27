@@ -344,6 +344,15 @@ progress::-moz-progress-bar { background: var(--placed); }
   background: var(--input);
   cursor: crosshair;
 }
+.shape-plane.zoomable canvas {
+  width: 100%; height: max(320px, calc(var(--stage-height) - var(--stage-inset)));
+  background: transparent; border: 0; image-rendering: auto;
+  cursor: grab; touch-action: none; user-select: none;
+}
+.shape-plane.zoomable canvas.dragging { cursor: grabbing; }
+.shape-plan-controls { display: flex; align-items: center; gap: 5px; }
+.shape-plan-controls button { min-width: 34px; min-height: 34px; padding-inline: 8px; }
+.shape-plan-controls output { min-width: 48px; color: var(--muted); font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
 .shape-axis { position: absolute; color: var(--muted); font: 11px ui-monospace, Consolas, monospace; pointer-events: none; }
 .shape-axis-horizontal { inset-block-start: -19px; }
 .shape-axis-vertical { inset-block-end: -18px; }
@@ -425,7 +434,7 @@ progress::-moz-progress-bar { background: var(--placed); }
   .brand h1 canvas { width: 146px; max-width: 100%; height: auto; }
   .artwork-heading, .artwork-footer { padding-inline: 16px; }
   .shape-stage { padding-block: 36px; }
-  .shape-model canvas { height: clamp(245px, 72vw, 500px); }
+  .shape-model canvas, .shape-plane.zoomable canvas { height: clamp(245px, 72vw, 500px); }
 }
 
 @media (max-width: 700px) {
@@ -680,6 +689,12 @@ progress::-moz-progress-bar { background: var(--placed); }
             <h2 id="shape-title">Círculo</h2>
             <p id="shape-dimensions"></p>
           </div>
+          <div class="shape-plan-controls" id="shape-plan-controls" role="group" aria-label="Zoom del plano">
+            <button id="shape-plan-out" class="button neutral" type="button" aria-label="Alejar" title="Alejar">−</button>
+            <output id="shape-plan-scale" aria-label="Nivel de zoom">100 %</output>
+            <button id="shape-plan-in" class="button neutral" type="button" aria-label="Acercar" title="Acercar">+</button>
+            <button id="shape-plan-reset" class="button neutral" type="button" aria-label="Encuadrar la figura">Encuadrar</button>
+          </div>
           <div class="segmented" id="shape-view-options" role="group" aria-label="Vista de la forma" hidden>
             <button type="button" data-shape-view="plane" aria-pressed="true">Plano</button>
             <button type="button" data-shape-view="model" aria-pressed="false">Vista 3D</button>
@@ -690,6 +705,8 @@ progress::-moz-progress-bar { background: var(--placed); }
             <span class="shape-axis shape-axis-horizontal" id="shape-horizontal-axis" aria-hidden="true"></span>
             <span class="shape-axis shape-axis-vertical" id="shape-vertical-axis" aria-hidden="true"></span>
             <canvas id="shape-grid" role="img" aria-label="Cuadrícula de la forma"></canvas>
+            <p class="shape-orbit-hint" id="shape-plan-hint" hidden>Arrastra para desplazar · Rueda o +/− para acercar y alejar</p>
+            <p class="visually-hidden" id="shape-plan-keys">Con el plano seleccionado, usa las flechas para desplazar, más y menos para el zoom e Inicio para encuadrar.</p>
           </div>
           <div class="shape-model" id="shape-model" hidden>
             <canvas id="shape-isometric" role="img" tabindex="0" aria-label="Vista 3D de los bloques" aria-describedby="shape-orbit-hint shape-orbit-keys"></canvas>
@@ -724,8 +741,8 @@ progress::-moz-progress-bar { background: var(--placed); }
             <div class="shape-field">
               <label for="shape-radius">Radio en bloques</label>
               <div class="shape-range">
-                <input id="shape-radius-slider" type="range" min="5" max="50" value="12" aria-label="Ajustar radio">
-                <input id="shape-radius" type="number" min="5" max="50" value="12">
+                <input id="shape-radius-slider" type="range" min="5" max="250" value="12" aria-label="Ajustar radio">
+                <input id="shape-radius" type="number" min="5" max="250" value="12">
               </div>
             </div>
             <div class="shape-fields" id="shape-angle-settings" hidden>
@@ -881,6 +898,10 @@ globalThis.BlockassoLanguage = (() => {
     "Cuadrícula de la forma": "Shape grid", "Vista 3D de los bloques": "3D view of the blocks",
     "Controles de la vista 3D": "3D view controls", "Girar a la izquierda": "Rotate left", "Girar a la derecha": "Rotate right",
     Alejar: "Zoom out", Acercar: "Zoom in", Restablecer: "Reset", "Restablecer la vista 3D": "Reset 3D view",
+    "Zoom del plano": "Plan zoom controls", "Nivel de zoom": "Zoom level", Encuadrar: "Fit", "Encuadrar la figura": "Fit the shape",
+    "Arrastra para desplazar · Rueda o +/− para acercar y alejar": "Drag to pan · Scroll or use +/− to zoom",
+    "Con el plano seleccionado, usa las flechas para desplazar, más y menos para el zoom e Inicio para encuadrar.":
+      "With the plan focused, use the arrows to pan, plus and minus to zoom, and Home to fit the shape.",
     "Arrastra para girar · Rueda o +/− para acercar y alejar": "Drag to rotate · Scroll or use +/− to zoom",
     "Con el visor seleccionado, usa las flechas para girar, más y menos para el zoom e Inicio para restablecer la vista.":
       "With the viewer focused, use the arrows to rotate, plus and minus to zoom, and Home to reset the view.",
@@ -2566,32 +2587,36 @@ globalThis.BlockassoGeometry = (() => {
     const half = (x, y) => disk(x, y) && x * sin + y * cos <= reach + epsilon;
     const inside = type === "semicircle" ? half : disk;
     const neighbors = joinBlocks ? joinedSteps2D : steps2D;
-    const points = [];
-    let nearest;
-    let distance = Infinity;
+    const cells = new Uint8Array(size * size);
+    const arc = type === "arc";
+    let count = 0;
+    let left = size, top = size, right = 0, bottom = 0;
 
     for (let y = -radius; y <= radius; y++) {
       for (let x = -radius; x <= radius; x++) {
         if (!inside(x, y)) continue;
-        const boundary = neighbors.some(([dx, dy]) => !inside(x + dx, y + dy));
-        if (type === "arc") {
-          if (!boundary) continue;
-          const error = Math.abs(modulo(heading(x, y) - start - sweep / 2 + 180, 360) - 180);
-          if (error < distance) { distance = error; nearest = [x, y]; }
-          if (!arcIntersectsCell(x, y, start, sweep)) continue;
-        } else if (!filled && !boundary) continue;
-        points.push([x, y]);
+        if ((arc || !filled) && !neighbors.some(([dx, dy]) => !inside(x + dx, y + dy))) continue;
+        if (arc && !arcIntersectsCell(x, y, start, sweep)) continue;
+        const col = x + radius, row = y + radius;
+        cells[row * size + col] = 1;
+        left = Math.min(left, col);
+        top = Math.min(top, row);
+        right = Math.max(right, col);
+        bottom = Math.max(bottom, row);
+        count++;
       }
     }
 
-    if (!points.length) points.push(nearest);
-    const xs = points.map(([x]) => x);
-    const ys = points.map(([, y]) => y);
-    const left = Math.min(...xs), top = Math.min(...ys);
-    const width = Math.max(...xs) - left + 1, height = Math.max(...ys) - top + 1;
+    const axes = { columnAxis: "X", rowAxis: "Z" };
+    if (!count) return { width: 1, height: 1, data: Uint8Array.of(1), count: 1, ...axes };
+    const width = right - left + 1, height = bottom - top + 1;
+    if (width === size && height === size) return { width, height, data: cells, count, ...axes };
     const data = new Uint8Array(width * height);
-    for (const [x, y] of points) data[(y - top) * width + x - left] = 1;
-    return { width, height, data, count: points.length, columnAxis: "X", rowAxis: "Z" };
+    for (let row = 0; row < height; row++) {
+      const start = (top + row) * size + left;
+      data.set(cells.subarray(start, start + width), row * width);
+    }
+    return { width, height, data, count, ...axes };
   }
 
   function profile(length) {
@@ -2730,41 +2755,113 @@ globalThis.BlockassoGeometry = (() => {
 "use strict";
 
 globalThis.BlockassoShapeView = (() => {
-  function grid(canvas, plane, direction, line) {
+  function resizeCanvas(canvas, width, height) {
+    const density = Math.min(devicePixelRatio || 1, 2, Math.sqrt(4_000_000 / (width * height)));
+    const pixelWidth = Math.round(width * density), pixelHeight = Math.round(height * density);
+    if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+    if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    return ctx;
+  }
+
+  function planeLayout(canvas, plane, camera) {
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    const usableWidth = Math.max(1, width - 36), usableHeight = Math.max(1, height - 36);
+    const base = Math.min(27, usableWidth / plane.width, usableHeight / plane.height);
+    const maxZoom = 64 / base;
+    const zoom = Math.max(1, Math.min(maxZoom, camera.zoom));
+    const scale = base * zoom;
+    const limitX = Math.max(0, (plane.width - usableWidth / scale) / 2);
+    const limitY = Math.max(0, (plane.height - usableHeight / scale) / 2);
+    const offsetX = Math.max(-limitX, Math.min(limitX, camera.offsetX));
+    const offsetY = Math.max(-limitY, Math.min(limitY, camera.offsetY));
+    return {
+      width, height, zoom, maxZoom, base, scale, offsetX, offsetY,
+      x: width / 2 + (offsetX - plane.width / 2) * scale,
+      y: height / 2 + (offsetY - plane.height / 2) * scale,
+    };
+  }
+
+  function grid(canvas, plane, direction, line, layout) {
     const root = getComputedStyle(document.documentElement);
     const { width, height, data, rowAxis } = plane;
-    const unit = 20;
-    canvas.width = width * unit;
-    canvas.height = height * unit;
-    canvas.style.setProperty("--plane-aspect", width / height);
-    canvas.style.setProperty("--plane-width", `${Math.max(120, width * 27)}px`);
-    const ctx = canvas.getContext("2d");
+    let ctx;
+    if (layout) {
+      if (!layout.width || !layout.height) return;
+      ctx = resizeCanvas(canvas, layout.width, layout.height);
+    } else {
+      const scale = 20;
+      canvas.width = width * scale;
+      canvas.height = height * scale;
+      canvas.style.setProperty("--plane-aspect", width / height);
+      canvas.style.setProperty("--plane-width", `${Math.max(120, width * 27)}px`);
+      layout = { width: canvas.width, height: canvas.height, scale, x: 0, y: 0 };
+      ctx = canvas.getContext("2d");
+    }
+
+    const { x, y, scale, width: viewportWidth, height: viewportHeight } = layout;
+    const firstX = Math.max(0, Math.floor(-x / scale));
+    const lastX = Math.min(width, Math.ceil((viewportWidth - x) / scale));
+    const firstY = Math.max(0, Math.floor(-y / scale));
+    const lastY = Math.min(height, Math.ceil((viewportHeight - y) / scale));
+    const pixelX = canvas.width / viewportWidth, pixelY = canvas.height / viewportHeight;
+    const screenX = col => Math.round((x + col * scale) * pixelX) / pixelX;
+    const screenY = row => Math.round((y + row * scale) * pixelY) / pixelY;
+    const rect = (col, row, endCol, endRow) => {
+      const left = screenX(col), top = screenY(row);
+      ctx.fillRect(left, top, screenX(endCol) - left, screenY(endRow) - top);
+    };
+
     const row = direction === "row";
     const selected = row && rowAxis === "Y" ? height - line : line - 1;
-    const block = root.getPropertyValue("--shape-voxel");
-    const active = root.getPropertyValue("--shape-active");
+    ctx.fillStyle = root.getPropertyValue("--input");
+    rect(0, 0, width, height);
     ctx.fillStyle = root.getPropertyValue("--shape-track");
-    ctx.fillRect(row ? 0 : selected * unit, row ? selected * unit : 0,
-      row ? width * unit : unit, row ? unit : height * unit);
+    if (row && selected >= firstY && selected < lastY) rect(firstX, selected, lastX, selected + 1);
+    if (!row && selected >= firstX && selected < lastX) rect(selected, firstY, selected + 1, lastY);
 
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        if (!data[y * width + x]) continue;
-        ctx.fillStyle = (row ? y : x) === selected ? active : block;
-        ctx.fillRect(x * unit, y * unit, unit, unit);
+    // Paint each occupied run together, including on densely filled large planes.
+    ctx.fillStyle = root.getPropertyValue("--shape-voxel");
+    for (let r = firstY; r < lastY; r++) {
+      let start = firstX;
+      while (start < lastX) {
+        if (!data[r * width + start]) { start++; continue; }
+        let end = start + 1;
+        while (end < lastX && data[r * width + end]) end++;
+        rect(start, r, end, r + 1);
+        start = end;
+      }
+    }
+    ctx.fillStyle = root.getPropertyValue("--shape-active");
+    if (row && selected >= firstY && selected < lastY) {
+      for (let c = firstX; c < lastX; c++) {
+        if (data[selected * width + c]) rect(c, selected, c + 1, selected + 1);
+      }
+    }
+    if (!row && selected >= firstX && selected < lastX) {
+      for (let r = firstY; r < lastY; r++) {
+        if (data[r * width + selected]) rect(selected, r, selected + 1, r + 1);
       }
     }
 
     ctx.strokeStyle = root.getPropertyValue("--shape-grid");
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = 0; x < width; x++) {
-      ctx.moveTo(x * unit + .5, 0);
-      ctx.lineTo(x * unit + .5, canvas.height);
+    ctx.lineWidth = 1 / pixelX;
+    if (scale < 5) {
+      ctx.strokeRect(screenX(0), screenY(0), screenX(width) - screenX(0), screenY(height) - screenY(0));
+      return;
     }
-    for (let y = 0; y < height; y++) {
-      ctx.moveTo(0, y * unit + .5);
-      ctx.lineTo(canvas.width, y * unit + .5);
+    ctx.beginPath();
+    for (let c = firstX; c <= lastX; c++) {
+      const px = screenX(c) + .5 / pixelX;
+      ctx.moveTo(px, screenY(firstY));
+      ctx.lineTo(px, screenY(lastY));
+    }
+    for (let r = firstY; r <= lastY; r++) {
+      const py = screenY(r) + .5 / pixelY;
+      ctx.moveTo(screenX(firstX), py);
+      ctx.lineTo(screenX(lastX), py);
     }
     ctx.stroke();
   }
@@ -2814,13 +2911,7 @@ globalThis.BlockassoShapeView = (() => {
   function orbit(canvas, volume, camera, axis, layer) {
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (!width || !height) return;
-    const density = Math.min(devicePixelRatio || 1, 2, Math.sqrt(4_000_000 / (width * height)));
-    const pixelWidth = Math.round(width * density), pixelHeight = Math.round(height * density);
-    if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
-    if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
-    const ctx = canvas.getContext("2d");
-    ctx.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
-    ctx.clearRect(0, 0, width, height);
+    const ctx = resizeCanvas(canvas, width, height);
 
     const sinYaw = Math.sin(camera.yaw), cosYaw = Math.cos(camera.yaw);
     const sinPitch = Math.sin(camera.pitch), cosPitch = Math.cos(camera.pitch);
@@ -2871,7 +2962,7 @@ globalThis.BlockassoShapeView = (() => {
     }
   }
 
-  return { grid, orbit };
+  return { grid, orbit, planeLayout };
 })();
 </script>
   <script>
@@ -2879,8 +2970,8 @@ globalThis.BlockassoShapeView = (() => {
 
 (() => {
   const { flatShape, volumeShape, slice, lineRuns } = BlockassoGeometry;
-  const { grid, orbit } = BlockassoShapeView;
-  const { t, number } = BlockassoLanguage;
+  const { grid, orbit, planeLayout } = BlockassoShapeView;
+  const { t, number, percent } = BlockassoLanguage;
   const $ = id => document.getElementById(id);
   const names = {
     "2d": { circle: "Círculo", semicircle: "Semicírculo", arc: "Arco" },
@@ -2893,8 +2984,10 @@ globalThis.BlockassoShapeView = (() => {
   const mosaicPage = $("mosaic-workspace");
   const shapesPage = $("shapes-workspace");
   const modelCanvas = $("shape-isometric");
+  const planCanvas = $("shape-grid");
   const joinBlocks = $("shape-join-blocks");
   const initialCamera = { yaw: Math.PI / 4, pitch: Math.PI / 6, zoom: 1, offsetX: 0, offsetY: 0 };
+  const initialPlanCamera = { zoom: 1, offsetX: 0, offsetY: 0 };
   const pitchLimit = 85 * Math.PI / 180;
   const minZoom = .5, maxZoom = 5;
   const modeButtons = [...document.querySelectorAll("[data-mode]")];
@@ -2908,11 +3001,14 @@ globalThis.BlockassoShapeView = (() => {
   let layer = 1;
   let line = 1;
   let camera = { ...initialCamera };
+  let planCamera = { ...initialPlanCamera };
   let drag;
+  let planDrag;
   let geometry;
   let plane;
   let frame;
   let orbitFrame = null;
+  let planFrame = null;
 
   const is3D = () => dimension === "3d";
   const lineLimit = () => direction === "row" ? plane.height : plane.width;
@@ -2978,7 +3074,13 @@ globalThis.BlockassoShapeView = (() => {
       : `${t(direction === "row" ? "Fila" : "Columna")} ${line}`;
     $("shape-view-options").hidden = !is3D();
     $("shape-layer-controls").hidden = !is3D();
+    $("shape-plan-controls").hidden = is3D();
+    $("shape-plan-hint").hidden = is3D();
     $("shape-plane").hidden = model;
+    $("shape-plane").classList.toggle("zoomable", !is3D());
+    planCanvas.tabIndex = is3D() ? -1 : 0;
+    if (is3D()) planCanvas.removeAttribute("aria-describedby");
+    else planCanvas.setAttribute("aria-describedby", "shape-plan-hint shape-plan-keys");
     $("shape-model").hidden = !model;
     choose(viewButtons, "shapeView", view);
 
@@ -2994,7 +3096,8 @@ globalThis.BlockassoShapeView = (() => {
     else {
       $("shape-horizontal-axis").textContent = `${plane.columnAxis} →`;
       $("shape-vertical-axis").textContent = `${plane.rowAxis === "Y" ? "↑" : "↓"} ${plane.rowAxis}`;
-      grid($("shape-grid"), plane, direction, line);
+      if (is3D()) grid(planCanvas, plane, direction, line);
+      else requestPlan();
     }
     paintGuide();
   }
@@ -3010,7 +3113,11 @@ globalThis.BlockassoShapeView = (() => {
 
   function rebuild(centerLine = false) {
     const options = { ...settings[dimension], joinBlocks: joinBlocks.checked };
-    geometry = is3D() ? volumeShape(options) : flatShape(options);
+    const updated = is3D() ? volumeShape(options) : flatShape(options);
+    if (!is3D() && (centerLine || updated.width !== geometry?.width || updated.height !== geometry?.height)) {
+      planCamera = { ...initialPlanCamera };
+    }
+    geometry = updated;
     updatePlane(centerLine);
   }
 
@@ -3105,18 +3212,149 @@ globalThis.BlockassoShapeView = (() => {
   function setLine(value) {
     line = Math.max(1, Math.min(lineLimit(), value));
     view = "plane";
+    if (!is3D()) {
+      const layout = planeLayout(planCanvas, plane, planCamera);
+      const row = direction === "row";
+      const size = row ? layout.height : layout.width;
+      const position = (row ? layout.y : layout.x) + (line - .5) * layout.scale;
+      if (position < 0 || position >= size) {
+        const distance = size / 2 - position;
+        panPlan(row ? 0 : distance, row ? distance : 0);
+      }
+    }
     render();
   }
   $("shape-line").addEventListener("change", event => setLine(bounded(event.target, line)));
   $("shape-line-prev").addEventListener("click", () => setLine(line - 1));
   $("shape-line-next").addEventListener("click", () => setLine(line + 1));
-  $("shape-grid").addEventListener("click", event => {
-    const rect = event.currentTarget.getBoundingClientRect();
+  planCanvas.addEventListener("click", event => {
+    if (!is3D()) return;
+    const rect = planCanvas.getBoundingClientRect();
     const row = direction === "row";
     const position = row ? (event.clientY - rect.top) / rect.height : (event.clientX - rect.left) / rect.width;
     const index = Math.floor(position * lineLimit());
     setLine(row && plane.rowAxis === "Y" ? plane.height - index : index + 1);
   });
+
+  function selectPlanLine(event) {
+    const rect = planCanvas.getBoundingClientRect();
+    const layout = planeLayout(planCanvas, plane, planCamera);
+    const x = Math.floor((event.clientX - rect.left - layout.x) / layout.scale);
+    const y = Math.floor((event.clientY - rect.top - layout.y) / layout.scale);
+    if (x >= 0 && x < plane.width && y >= 0 && y < plane.height) setLine((direction === "row" ? y : x) + 1);
+  }
+
+  function requestPlan() {
+    if (planFrame !== null) return;
+    planFrame = requestAnimationFrame(() => {
+      planFrame = null;
+      if (shapesPage.hidden || is3D() || !plane) return;
+      const layout = planeLayout(planCanvas, plane, planCamera);
+      grid(planCanvas, plane, direction, line, layout);
+      $("shape-plan-scale").textContent = percent(layout.zoom);
+      $("shape-plan-out").disabled = layout.zoom <= 1;
+      $("shape-plan-in").disabled = layout.zoom >= layout.maxZoom;
+    });
+  }
+
+  function movePlanCamera(zoom, offsetX, offsetY) {
+    const bounded = planeLayout(planCanvas, plane, { zoom, offsetX, offsetY });
+    planCamera = { zoom: bounded.zoom, offsetX: bounded.offsetX, offsetY: bounded.offsetY };
+    requestPlan();
+  }
+
+  function zoomPlan(factor, anchorX = 0, anchorY = 0) {
+    const layout = planeLayout(planCanvas, plane, planCamera);
+    const zoom = Math.max(1, Math.min(layout.maxZoom, layout.zoom * factor));
+    const shift = 1 / (layout.base * zoom) - 1 / layout.scale;
+    movePlanCamera(zoom, layout.offsetX + anchorX * shift, layout.offsetY + anchorY * shift);
+  }
+
+  function zoomPlanFromGuide(factor) {
+    const layout = planeLayout(planCanvas, plane, planCamera);
+    const row = direction === "row";
+    const across = row ? layout.height : layout.width;
+    const along = row ? layout.width : layout.height;
+    const position = (row ? layout.y : layout.x) + (line - .5) * layout.scale;
+    if (position < 0 || position >= across) { zoomPlan(factor); return; }
+    const start = row ? layout.x : layout.y;
+    let anchor = along / 2;
+    let distance = Infinity;
+    for (const [first, last] of lineRuns(plane, direction, line).ranges) {
+      const low = Math.max(0, start + (first - .5) * layout.scale);
+      const high = Math.min(along, start + (last - .5) * layout.scale);
+      if (low > high) continue;
+      const candidate = Math.max(low, Math.min(high, along / 2));
+      const difference = Math.abs(candidate - along / 2);
+      if (difference < distance) {
+        anchor = candidate;
+        distance = difference;
+      }
+    }
+    const x = (row ? anchor : position) - layout.width / 2;
+    const y = (row ? position : anchor) - layout.height / 2;
+    zoomPlan(factor, x, y);
+  }
+
+  function panPlan(dx, dy) {
+    const layout = planeLayout(planCanvas, plane, planCamera);
+    movePlanCamera(layout.zoom, layout.offsetX + dx / layout.scale, layout.offsetY + dy / layout.scale);
+  }
+
+  function fitPlan() {
+    planCamera = { ...initialPlanCamera };
+    requestPlan();
+  }
+
+  planCanvas.addEventListener("pointerdown", event => {
+    if (is3D() || planDrag || event.button !== 0) return;
+    planDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+    planCanvas.setPointerCapture(event.pointerId);
+  });
+  window.addEventListener("pointermove", event => {
+    if (planDrag?.id !== event.pointerId) return;
+    if (is3D() || !(event.buttons & 1)) { stopPlanDrag(event); return; }
+    const dx = event.clientX - planDrag.x, dy = event.clientY - planDrag.y;
+    if (!planDrag.moved && Math.hypot(dx, dy) < 4) return;
+    planDrag.moved = true;
+    planCanvas.classList.add("dragging");
+    panPlan(dx, dy);
+    planDrag.x = event.clientX;
+    planDrag.y = event.clientY;
+  });
+  function stopPlanDrag(event) {
+    if (!planDrag || (event.type !== "blur" && planDrag.id !== event.pointerId)) return;
+    const select = event.type === "pointerup" && !planDrag.moved && !is3D() && !shapesPage.hidden;
+    planDrag = null;
+    planCanvas.classList.remove("dragging");
+    if (select) selectPlanLine(event);
+  }
+  for (const name of ["pointerup", "pointercancel", "blur"]) window.addEventListener(name, stopPlanDrag);
+  planCanvas.addEventListener("lostpointercapture", stopPlanDrag);
+  planCanvas.addEventListener("wheel", event => {
+    if (is3D() || event.ctrlKey || !event.deltaY) return;
+    event.preventDefault();
+    const rect = planCanvas.getBoundingClientRect();
+    const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
+    zoomPlan(Math.exp(-event.deltaY * units * .0024),
+      event.clientX - rect.left - rect.width / 2, event.clientY - rect.top - rect.height / 2);
+  }, { passive: false });
+
+  const planKeys = {
+    ArrowLeft: () => panPlan(40, 0), ArrowRight: () => panPlan(-40, 0),
+    ArrowUp: () => panPlan(0, 40), ArrowDown: () => panPlan(0, -40),
+    "+": () => zoomPlanFromGuide(1.5), "-": () => zoomPlanFromGuide(1 / 1.5), Home: fitPlan,
+  };
+  planCanvas.addEventListener("keydown", event => {
+    if (is3D() || event.ctrlKey || event.altKey || event.metaKey || !Object.hasOwn(planKeys, event.key)) return;
+    event.preventDefault();
+    planKeys[event.key]();
+  });
+  $("shape-plan-in").addEventListener("click", () => zoomPlanFromGuide(1.5));
+  $("shape-plan-out").addEventListener("click", () => zoomPlanFromGuide(1 / 1.5));
+  $("shape-plan-reset").addEventListener("click", fitPlan);
+  new ResizeObserver(requestPlan).observe(planCanvas);
+
   function requestOrbit() {
     if (orbitFrame !== null) return;
     orbitFrame = requestAnimationFrame(() => {

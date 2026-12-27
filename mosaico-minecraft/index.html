@@ -243,6 +243,12 @@
             <h2 id="shape-title">Círculo</h2>
             <p id="shape-dimensions"></p>
           </div>
+          <div class="shape-plan-controls" id="shape-plan-controls" role="group" aria-label="Zoom del plano">
+            <button id="shape-plan-out" class="button neutral" type="button" aria-label="Alejar" title="Alejar">−</button>
+            <output id="shape-plan-scale" aria-label="Nivel de zoom">100 %</output>
+            <button id="shape-plan-in" class="button neutral" type="button" aria-label="Acercar" title="Acercar">+</button>
+            <button id="shape-plan-reset" class="button neutral" type="button" aria-label="Encuadrar la figura">Encuadrar</button>
+          </div>
           <div class="segmented" id="shape-view-options" role="group" aria-label="Vista de la forma" hidden>
             <button type="button" data-shape-view="plane" aria-pressed="true">Plano</button>
             <button type="button" data-shape-view="model" aria-pressed="false">Vista 3D</button>
@@ -253,6 +259,8 @@
             <span class="shape-axis shape-axis-horizontal" id="shape-horizontal-axis" aria-hidden="true"></span>
             <span class="shape-axis shape-axis-vertical" id="shape-vertical-axis" aria-hidden="true"></span>
             <canvas id="shape-grid" role="img" aria-label="Cuadrícula de la forma"></canvas>
+            <p class="shape-orbit-hint" id="shape-plan-hint" hidden>Arrastra para desplazar · Rueda o +/− para acercar y alejar</p>
+            <p class="visually-hidden" id="shape-plan-keys">Con el plano seleccionado, usa las flechas para desplazar, más y menos para el zoom e Inicio para encuadrar.</p>
           </div>
           <div class="shape-model" id="shape-model" hidden>
             <canvas id="shape-isometric" role="img" tabindex="0" aria-label="Vista 3D de los bloques" aria-describedby="shape-orbit-hint shape-orbit-keys"></canvas>
@@ -287,8 +295,8 @@
             <div class="shape-field">
               <label for="shape-radius">Radio en bloques</label>
               <div class="shape-range">
-                <input id="shape-radius-slider" type="range" min="5" max="50" value="12" aria-label="Ajustar radio">
-                <input id="shape-radius" type="number" min="5" max="50" value="12">
+                <input id="shape-radius-slider" type="range" min="5" max="250" value="12" aria-label="Ajustar radio">
+                <input id="shape-radius" type="number" min="5" max="250" value="12">
               </div>
             </div>
             <div class="shape-fields" id="shape-angle-settings" hidden>
