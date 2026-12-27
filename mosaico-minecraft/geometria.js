@@ -3,6 +3,8 @@
 globalThis.BlockassoGeometry = (() => {
   const steps2D = [[-1, 0], [1, 0], [0, -1], [0, 1]];
   const steps3D = [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]];
+  const shellNeighbors = [-1, 0, 1].flatMap(x => [-1, 0, 1].flatMap(y =>
+    [-1, 0, 1].filter(z => (x || y || z) && !(x && y && z)).map(z => [x, y, z])));
   const modulo = (value, limit) => ((value % limit) + limit) % limit;
 
   function flatShape({ type, radius, start, sweep, filled }) {
@@ -46,18 +48,37 @@ globalThis.BlockassoGeometry = (() => {
     return Float64Array.from({ length }, (_, i) => Math.max(0, Math.abs(i - center) - inset) / (center - inset));
   }
 
-  function volumeShape({ type, x: width, y: height, z: depth, hole, filled }) {
-    const xAxis = profile(width), yAxis = profile(height), zAxis = profile(depth);
-    const radius = new Float64Array(width * depth);
-    const major = (1 + hole / 100) / 2, minor = 1 - major;
-    let nearestRing = minor;
+  function torusProfile(width, depth, hole) {
+    // At small sizes, route the centerline around the minimum opening.
+    const centerCorner = Math.hypot((width % 2 ? 1 : 2) / width, (depth % 2 ? 1 : 2) / depth);
+    const major = Math.max((1 + hole / 100) / 2, centerCorner);
+    const minor = 1 - major;
+    const profile = new Float64Array(width * depth);
     for (let z = 0; z < depth; z++) {
+      const dz = Math.abs(2 * z + 1 - depth);
       for (let x = 0; x < width; x++) {
-        const distance = Math.hypot(xAxis[x], zAxis[z]);
-        radius[z * width + x] = distance;
-        nearestRing = Math.min(nearestRing, Math.abs(distance - major));
+        const dx = Math.abs(2 * x + 1 - width);
+        const index = z * width + x;
+        if (dx <= 1 && dz <= 1) {
+          // Keep the opening even when it is narrower than a block.
+          profile[index] = Infinity;
+          continue;
+        }
+        // Measure the whole footprint so the caps follow a continuous ring of blocks.
+        const closest = Math.hypot(Math.max(0, dx - 1) / width, Math.max(0, dz - 1) / depth);
+        const farthest = Math.hypot((dx + 1) / width, (dz + 1) / depth);
+        profile[index] = Math.max(0, closest - major, major - farthest) / minor;
       }
     }
+    return profile;
+  }
+
+  function volumeShape({ type, x: width, y: height, z: depth, hole, filled }) {
+    const xAxis = profile(width), yAxis = profile(height), zAxis = profile(depth);
+    const isTorus = type === "torus";
+    const horizontalProfile = isTorus ? torusProfile(width, depth, hole)
+      : Float64Array.from({ length: width * depth }, (_, index) =>
+        Math.hypot(xAxis[index % width], zAxis[Math.floor(index / width)]));
 
     const offset = (x, y, z) => (y * depth + z) * width + x;
     const valid = (x, y, z) => x >= 0 && x < width && y >= 0 && y < height && z >= 0 && z < depth;
@@ -65,22 +86,17 @@ globalThis.BlockassoGeometry = (() => {
     let count = 0;
     for (let y = 0; y < height; y++) {
       const elevation = y / (height - 1);
+      const torusHeight = isTorus ? Math.abs(2 * y + 1 - height) / height : 0;
       for (let z = 0; z < depth; z++) {
         for (let x = 0; x < width; x++) {
-          const r = radius[z * width + x];
+          const r = horizontalProfile[z * width + x];
           let inside;
           switch (type) {
             case "sphere": inside = r * r + yAxis[y] ** 2 <= 1 + 1e-9; break;
             case "dome": inside = r * r + elevation ** 2 <= 1 + 1e-9; break;
             case "cone": inside = r <= 1 - elevation + 1e-9; break;
             case "pyramid": inside = Math.max(xAxis[x], zAxis[z]) <= 1 - elevation + 1e-9; break;
-            case "torus": {
-              const distance = Math.abs(r - major);
-              const span = minor - nearestRing;
-              const ring = span > 1e-9 ? Math.max(0, distance - nearestRing) / span : 0;
-              inside = distance <= minor + 1e-9 && ring * ring + yAxis[y] ** 2 <= 1 + 1e-9;
-              break;
-            }
+            case "torus": inside = r * r + torusHeight * torusHeight < 1; break;
             default: inside = r <= 1 + 1e-9;
           }
           if (inside) { solid[offset(x, y, z)] = 1; count++; }
@@ -93,12 +109,14 @@ globalThis.BlockassoGeometry = (() => {
       data = new Uint8Array(solid.length);
       count = 0;
       const openBase = ["dome", "cone", "pyramid", "cylinder"].includes(type);
+      // Retain edge blocks on the torus so the hollow walls meet along faces.
+      const neighbors = isTorus ? shellNeighbors : steps3D;
       for (let y = 0; y < height; y++) {
         for (let z = 0; z < depth; z++) {
           for (let x = 0; x < width; x++) {
             const index = offset(x, y, z);
             if (!solid[index]) continue;
-            const exposed = steps3D.some(([dx, dy, dz]) => {
+            const exposed = neighbors.some(([dx, dy, dz]) => {
               const nextY = y + dy;
               if ((nextY < 0 && openBase) || (nextY >= height && type === "cylinder")) return false;
               return !valid(x + dx, nextY, z + dz) || !solid[offset(x + dx, nextY, z + dz)];
