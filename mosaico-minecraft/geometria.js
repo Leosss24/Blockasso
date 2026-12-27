@@ -1,17 +1,37 @@
 "use strict";
 
 globalThis.BlockassoGeometry = (() => {
-  const steps2D = [[-1, 0], [1, 0], [0, -1], [0, 1]];
   const steps3D = [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]];
   const shellNeighbors = [-1, 0, 1].flatMap(x => [-1, 0, 1].flatMap(y =>
     [-1, 0, 1].filter(z => (x || y || z) && !(x && y && z)).map(z => [x, y, z])));
+  const steps2D = shellNeighbors.filter(([, y]) => y === 0).map(([x, , z]) => [x, z]);
+  const epsilon = 1e-9;
   const modulo = (value, limit) => ((value % limit) + limit) % limit;
 
+  function heading(x, y) {
+    return modulo(Math.atan2(-y, x) * 180 / Math.PI, 360);
+  }
+
+  function arcIntersectsCell(x, y, start, sweep) {
+    if (sweep === 360) return true;
+    const center = heading(x, y);
+    const corners = [-.5, .5].flatMap(dx => [-.5, .5].map(dy =>
+      modulo(heading(x + dx, y + dy) - center + 180, 360) - 180));
+    const relative = modulo(center - start, 360);
+    const first = relative + Math.min(...corners);
+    const last = relative + Math.max(...corners);
+    return (first <= sweep + epsilon && last >= -epsilon) || last >= 360 - epsilon;
+  }
+
   function flatShape({ type, radius, start, sweep, filled }) {
-    const disk = (x, y) => x * x + y * y <= radius * radius;
-    const heading = (x, y) => modulo(Math.atan2(-y, x) * 180 / Math.PI, 360);
-    const insideAngle = (x, y, angle) => modulo(heading(x, y) - start, 360) <= angle + 1e-8;
-    const half = (x, y) => disk(x, y) && ((!x && !y) || insideAngle(x, y, 180));
+    const size = radius * 2 + 1;
+    const profile = radialProfile(size, size);
+    const disk = (x, y) => Math.abs(x) <= radius && Math.abs(y) <= radius
+      && profile[(y + radius) * size + x + radius] <= 1 + epsilon;
+    const angle = start * Math.PI / 180;
+    const sin = Math.sin(angle), cos = Math.cos(angle);
+    const reach = (Math.abs(sin) + Math.abs(cos)) / 2;
+    const half = (x, y) => disk(x, y) && x * sin + y * cos <= reach + epsilon;
     const inside = type === "semicircle" ? half : disk;
     const points = [];
     let nearest;
@@ -25,7 +45,7 @@ globalThis.BlockassoGeometry = (() => {
           if (!boundary) continue;
           const error = Math.abs(modulo(heading(x, y) - start - sweep / 2 + 180, 360) - 180);
           if (error < distance) { distance = error; nearest = [x, y]; }
-          if (sweep < 360 && !insideAngle(x, y, sweep)) continue;
+          if (!arcIntersectsCell(x, y, start, sweep)) continue;
         } else if (!filled && !boundary) continue;
         points.push([x, y]);
       }
@@ -48,45 +68,42 @@ globalThis.BlockassoGeometry = (() => {
     return Float64Array.from({ length }, (_, i) => Math.max(0, Math.abs(i - center) - inset) / (center - inset));
   }
 
-  function footprint(length) {
-    return Float64Array.from({ length }, (_, i) => Math.max(0, Math.abs(2 * i + 1 - length) - 1) / length);
-  }
-
-  function torusProfile(width, depth, hole) {
-    // At small sizes, route the centerline around the minimum opening.
+  // Measure from the footprint of each grid cell, including the curved edges of the shape.
+  function radialProfile(width, depth, hole) {
+    const torus = hole !== undefined;
     const centerCorner = Math.hypot((width % 2 ? 1 : 2) / width, (depth % 2 ? 1 : 2) / depth);
-    const major = Math.max((1 + hole / 100) / 2, centerCorner);
+    const major = torus ? Math.max((1 + hole / 100) / 2, centerCorner) : 0;
     const minor = 1 - major;
-    const profile = new Float64Array(width * depth);
+    const distances = new Float64Array(width * depth);
     for (let z = 0; z < depth; z++) {
       const dz = Math.abs(2 * z + 1 - depth);
       for (let x = 0; x < width; x++) {
         const dx = Math.abs(2 * x + 1 - width);
         const index = z * width + x;
-        if (dx <= 1 && dz <= 1) {
-          // Keep the opening even when it is narrower than a block.
-          profile[index] = Infinity;
+        const closest = Math.hypot(Math.max(0, dx - 1) / width, Math.max(0, dz - 1) / depth);
+        if (!torus) {
+          distances[index] = closest;
           continue;
         }
-        // Measure the whole footprint so the caps follow a continuous ring of blocks.
-        const closest = Math.hypot(Math.max(0, dx - 1) / width, Math.max(0, dz - 1) / depth);
+        if (dx <= 1 && dz <= 1) {
+          // Keep the opening even when it is narrower than a block.
+          distances[index] = Infinity;
+          continue;
+        }
         const farthest = Math.hypot((dx + 1) / width, (dz + 1) / depth);
-        profile[index] = Math.max(0, closest - major, major - farthest) / minor;
+        distances[index] = Math.max(0, closest - major, major - farthest) / minor;
       }
     }
-    return profile;
+    return distances;
   }
 
   function volumeShape({ type, x: width, y: height, z: depth, hole, filled }) {
-    const isTorus = type === "torus";
-    const isDome = type === "dome";
-    const horizontalAxis = isDome ? footprint : profile;
-    const xAxis = horizontalAxis(width), yAxis = profile(height), zAxis = horizontalAxis(depth);
-    // On a very narrow dome, the smallest cap still needs face-connected neighbors.
-    const minDomeRadius = Math.max(width % 2 / width, depth % 2 / depth);
-    const horizontalProfile = isTorus ? torusProfile(width, depth, hole)
-      : Float64Array.from({ length: width * depth }, (_, index) =>
-        Math.hypot(xAxis[index % width], zAxis[Math.floor(index / width)]));
+    const pyramid = type === "pyramid";
+    const xAxis = pyramid ? profile(width) : null;
+    const zAxis = pyramid ? profile(depth) : null;
+    // Keep a connected cap even at the tip of a tall or narrow rounded shape.
+    const minCapRadius = Math.max((width % 2) / width, (depth % 2) / depth);
+    const horizontalProfile = pyramid ? null : radialProfile(width, depth, type === "torus" ? hole : undefined);
 
     const offset = (x, y, z) => (y * depth + z) * width + x;
     const valid = (x, y, z) => x >= 0 && x < width && y >= 0 && y < height && z >= 0 && z < depth;
@@ -94,20 +111,18 @@ globalThis.BlockassoGeometry = (() => {
     let count = 0;
     for (let y = 0; y < height; y++) {
       const elevation = y / (height - 1);
-      const torusHeight = isTorus ? Math.abs(2 * y + 1 - height) / height : 0;
-      const domeRadiusSquared = isDome ? Math.max(minDomeRadius ** 2, 1 - ((y + .5) / height) ** 2) : 0;
+      const fromMiddle = Math.abs(2 * y + 1 - height);
+      let radius = 1;
+      switch (type) {
+        case "sphere": radius = Math.max(minCapRadius, Math.sqrt(1 - (Math.max(0, fromMiddle - 1) / height) ** 2)); break;
+        case "dome": radius = Math.max(minCapRadius, Math.sqrt(1 - (y / height) ** 2)); break;
+        case "cone": radius = Math.max(minCapRadius, 1 - elevation); break;
+        case "torus": radius = Math.sqrt(1 - (fromMiddle <= 1 ? 0 : fromMiddle / height) ** 2); break;
+      }
       for (let z = 0; z < depth; z++) {
         for (let x = 0; x < width; x++) {
-          const r = horizontalProfile[z * width + x];
-          let inside;
-          switch (type) {
-            case "sphere": inside = r * r + yAxis[y] ** 2 <= 1 + 1e-9; break;
-            case "dome": inside = r * r <= domeRadiusSquared + 1e-9; break;
-            case "cone": inside = r <= 1 - elevation + 1e-9; break;
-            case "pyramid": inside = Math.max(xAxis[x], zAxis[z]) <= 1 - elevation + 1e-9; break;
-            case "torus": inside = r * r + torusHeight * torusHeight < 1; break;
-            default: inside = r <= 1 + 1e-9;
-          }
+          const inside = pyramid ? Math.max(xAxis[x], zAxis[z]) <= 1 - elevation + epsilon
+            : horizontalProfile[z * width + x] <= radius + epsilon;
           if (inside) { solid[offset(x, y, z)] = 1; count++; }
         }
       }
@@ -119,7 +134,7 @@ globalThis.BlockassoGeometry = (() => {
       count = 0;
       const openBase = ["dome", "cone", "pyramid", "cylinder"].includes(type);
       // Retain edge blocks so the hollow walls meet along faces.
-      const neighbors = isTorus || isDome ? shellNeighbors : steps3D;
+      const neighbors = pyramid ? steps3D : shellNeighbors;
       for (let y = 0; y < height; y++) {
         for (let z = 0; z < depth; z++) {
           for (let x = 0; x < width; x++) {
