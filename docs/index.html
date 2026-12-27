@@ -46,6 +46,8 @@
   --logo-face: #d3e2cf;
   --logo-light: #edf5e6;
   --shape-voxel: #60977e;
+  --shape-slab: #739cce;
+  --shape-stair: #b393cb;
   --shape-active: #f0c979;
   --shape-track: #354c40;
   --shape-grid: #62776a70;
@@ -91,6 +93,8 @@
   --logo-face: #2d553b;
   --logo-light: #3a6849;
   --shape-voxel: #589677;
+  --shape-slab: #557fb2;
+  --shape-stair: #8662a2;
   --shape-active: #e6b24e;
   --shape-track: #d7e5d7;
   --shape-grid: #385e4c47;
@@ -373,8 +377,15 @@ progress::-moz-progress-bar { background: var(--placed); }
   padding: 4px 8px; border-radius: 6px; background: var(--input); color: var(--muted);
   font-size: 11px; text-align: center; pointer-events: none;
 }
-.shape-footer { font-variant-numeric: tabular-nums; }
+.shape-footer { flex-wrap: wrap; font-variant-numeric: tabular-nums; }
 .shape-footer span:first-child { color: var(--emphasis); font-weight: 650; }
+.shape-materials { display: flex; flex-wrap: wrap; gap: 5px 14px; list-style: none; margin: 0; padding: 0; font-size: 12px; }
+.shape-materials li { display: flex; align-items: center; gap: 4px; }
+.shape-materials li::before {
+  content: ""; display: block; width: 9px; height: 9px; border-radius: 2px; background: var(--shape-voxel);
+}
+.shape-materials li[data-piece="slab"]::before { background: var(--shape-slab); }
+.shape-materials li[data-piece="stair"]::before { background: var(--shape-stair); }
 .shape-dimension, .shape-direction { display: flex; margin-top: 14px; }
 .shape-dimension button, .shape-direction button { flex: 1; }
 .shape-field, .shape-fields { display: grid; gap: 6px; margin-top: 13px; }
@@ -411,6 +422,7 @@ progress::-moz-progress-bar { background: var(--placed); }
   border: 1px solid var(--border); border-radius: 6px; background: var(--input); font-size: 12px; font-variant-numeric: tabular-nums;
 }
 .shape-runs span { color: var(--muted); }
+.shape-run-piece { width: 100%; color: var(--muted); }
 
 @media (max-width: 940px) {
   .topbar-inner, .workspace { width: calc(100% - 40px); }
@@ -724,6 +736,11 @@ progress::-moz-progress-bar { background: var(--placed); }
         </div>
         <footer class="artwork-footer shape-footer">
           <span id="shape-total"></span>
+          <ul class="shape-materials" id="shape-materials" aria-label="Piezas para construir" hidden>
+            <li data-piece="block"><strong id="shape-block-count"></strong> <span>Bloques enteros</span></li>
+            <li data-piece="slab"><strong id="shape-slab-count"></strong> <span>Losas</span></li>
+            <li data-piece="stair"><strong id="shape-stair-count"></strong> <span>Escaleras</span></li>
+          </ul>
           <span id="shape-plane-status"></span>
         </footer>
       </section>
@@ -761,6 +778,10 @@ progress::-moz-progress-bar { background: var(--placed); }
             <label class="shape-field" id="shape-hole-field" for="shape-hole" hidden>Abertura del toro (%)
               <input id="shape-hole" type="number" min="10" max="75" value="40">
             </label>
+            <label class="shape-join" id="shape-death-star-field" hidden>
+              <span>Estrella de la Muerte</span>
+              <input id="shape-death-star" type="checkbox" autocomplete="off">
+            </label>
             <label class="shape-field" id="shape-dome-field" for="shape-dome-sides" hidden>Base de la cúpula
               <select id="shape-dome-sides">
                 <option value="0">Circular</option>
@@ -782,7 +803,7 @@ progress::-moz-progress-bar { background: var(--placed); }
                 </select>
               </label>
               <div class="shape-fields architecture-fields">
-                <label for="shape-arch-span">Anchura del hueco<input id="shape-arch-span" type="number" min="3" max="35" value="13"></label>
+                <label for="shape-arch-span">Anchura del hueco<input id="shape-arch-span" type="number" min="2" max="35" value="13"></label>
                 <label for="shape-arch-rise">Altura de la curva<input id="shape-arch-rise" type="number" min="1" max="35" value="7"></label>
                 <label for="shape-arch-support">Altura de los pilares<input id="shape-arch-support" type="number" min="0" max="42" value="8"></label>
                 <label for="shape-arch-wall">Grosor del arco<input id="shape-arch-wall" type="number" min="1" max="6" value="2"></label>
@@ -809,6 +830,10 @@ progress::-moz-progress-bar { background: var(--placed); }
                 <input id="shape-column-trim" type="checkbox" checked>
               </label>
             </div>
+            <label class="shape-join" id="shape-parts-field" hidden>
+              <span>Usar escaleras y losas</span>
+              <input id="shape-use-parts" type="checkbox" checked>
+            </label>
           </div>
           <label class="shape-field" id="shape-fill-field" for="shape-fill">Construcción
             <select id="shape-fill"></select>
@@ -821,6 +846,7 @@ progress::-moz-progress-bar { background: var(--placed); }
 
         <section class="panel shape-guide" aria-labelledby="shape-guide-title">
           <h2 id="shape-guide-title">Guía de colocación</h2>
+          <p class="shape-note" id="shape-piece-note" hidden>En las escaleras, la flecha indica hacia dónde mira la cara entera.</p>
           <div id="shape-layer-controls" hidden>
             <label class="shape-field" for="shape-axis">Eje del corte
               <select id="shape-axis">
@@ -945,6 +971,7 @@ globalThis.BlockassoLanguage = (() => {
     "Círculo": "Circle", "Semicírculo": "Semicircle", Arco: "Arc", Esfera: "Sphere", Domo: "Dome", Toro: "Torus",
     Cono: "Cone", Cilindro: "Cylinder", "Pirámide": "Pyramid", Plano: "Plan", "Vista 3D": "3D view",
     Arcada: "Arcade", "Columna decorativa": "Decorative column",
+    "Estrella de la Muerte": "Death Star",
     "Base de la cúpula": "Dome base", Circular: "Circular",
     "5 lados": "5 sides", "6 lados": "6 sides", "7 lados": "7 sides", "8 lados": "8 sides", "10 lados": "10 sides", "12 lados": "12 sides",
     "Perfil del arco": "Arch profile", "Medio punto": "Round", Rebajado: "Segmental", Ojival: "Pointed", Herradura: "Horseshoe",
@@ -953,6 +980,10 @@ globalThis.BlockassoLanguage = (() => {
     "Separación en X": "Gap along X", "Con separación 0, los arcos comparten pilares.": "Set the gap to 0 to share piers between arches.",
     "Estilo de columna": "Column style", Lisa: "Smooth", Estriada: "Fluted", "Salomónica": "Spiral",
     "Cuadrada escalonada": "Stepped square", "Vueltas de la espiral": "Spiral turns", "Base y capitel": "Base and capital",
+    "Usar escaleras y losas": "Use stairs and slabs", "Piezas para construir": "Building pieces",
+    "Bloques enteros": "Full blocks", Losas: "Slabs", Escaleras: "Stairs", "Bloque entero": "Full block",
+    "Losa inferior": "Bottom slab", "Losa superior": "Top slab", "Escalera normal": "Bottom stair", "Escalera invertida": "Upside-down stair",
+    "En las escaleras, la flecha indica hacia dónde mira la cara entera.": "On stairs, the arrow points in the direction of the full side.",
     "Cuadrícula de la forma": "Shape grid", "Vista 3D de los bloques": "3D view of the blocks",
     "Controles de la vista 3D": "3D view controls", "Girar a la izquierda": "Rotate left", "Girar a la derecha": "Rotate right",
     Alejar: "Zoom out", Acercar: "Zoom in", Restablecer: "Reset", "Restablecer la vista 3D": "Reset 3D view",
@@ -2618,6 +2649,30 @@ globalThis.BlockassoGeometry = (() => {
   const joinedSteps2D = joinedSteps3D.filter(([, y]) => y === 0).map(([x, , z]) => [x, z]);
   const epsilon = 1e-9;
   const modulo = (value, limit) => ((value % limit) + limit) % limit;
+  const subcells = Array.from({ length: 8 }, (_, bit) => [bit & 1, (bit >> 1) & 1, bit >> 2]);
+  const maskFor = test => subcells.reduce((mask, point, bit) => mask | (test(...point) ? 1 << bit : 0), 0);
+  const stairDirections = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  const blockParts = [
+    { kind: "empty", mask: 0 },
+    { kind: "block", mask: 255 },
+    { kind: "slab", top: false, mask: maskFor((x, y) => y === 0) },
+    { kind: "slab", top: true, mask: maskFor((x, y) => y === 1) },
+    ...[false, true].flatMap(top => stairDirections.map(([dx, dz]) => ({
+      kind: "stair", top, dx, dz,
+      mask: maskFor((x, y, z) => y === Number(top) || dx * (2 * x - 1) + dz * (2 * z - 1) > 0),
+    }))),
+  ];
+  const bitCount = Array.from({ length: 256 }, (_, mask) => subcells.reduce((sum, _, bit) => sum + ((mask >> bit) & 1), 0));
+  // Prefer an open space at ties, so a detail is never filled merely to round up.
+  const partError = (mask, id) => bitCount[mask ^ blockParts[id].mask] * 10 + bitCount[blockParts[id].mask & ~mask];
+  const closestParts = Array.from({ length: 256 }, (_, mask) => {
+    let best = 0, simple = 0;
+    for (let id = 1; id < blockParts.length; id++) {
+      if (partError(mask, id) < partError(mask, best)) best = id;
+      if (id < 4 && partError(mask, id) < partError(mask, simple)) simple = id;
+    }
+    return { best, simple };
+  });
 
   function heading(x, y) {
     return modulo(Math.atan2(-y, x) * 180 / Math.PI, 360);
@@ -2745,9 +2800,9 @@ globalThis.BlockassoGeometry = (() => {
     return distances;
   }
 
-  function volumeData(width, height, depth, data, count) {
+  function volumeData(width, height, depth, data, count, parts) {
     return {
-      x: width, y: height, z: depth, data, count,
+      x: width, y: height, z: depth, data, count, parts,
       has(x, y, z) {
         return x >= 0 && x < width && y >= 0 && y < height && z >= 0 && z < depth
           && Boolean(data[(y * depth + z) * width + x]);
@@ -2755,7 +2810,54 @@ globalThis.BlockassoGeometry = (() => {
     };
   }
 
-  function arcadeVolume({ profile, span, rise, support, wall, archCount, gap, archDepth }) {
+  function mixedVolume(width, height, depth, sample) {
+    const data = new Uint8Array(width * height * depth);
+    const target = new Uint8Array(data.length);
+    const parts = new Uint8Array(data.length);
+    for (let y = 0; y < height; y++) {
+      for (let z = 0; z < depth; z++) {
+        for (let x = 0; x < width; x++) {
+          const index = (y * depth + z) * width + x;
+          const mask = maskFor((dx, dy, dz) => sample(2 * x + dx, 2 * y + dy, 2 * z + dz));
+          target[index] = mask;
+          parts[index] = closestParts[mask].best;
+        }
+      }
+    }
+
+    function keepStairsStraight(first, second) {
+      if (parts[first] < 4 || parts[second] < 4) return;
+      const a = blockParts[parts[first]], b = blockParts[parts[second]];
+      if (a.top !== b.top || a.dx * b.dx + a.dz * b.dz !== 0) return;
+      // Neighboring perpendicular stairs can automatically turn into corners in Minecraft.
+      const firstSimple = closestParts[target[first]].simple;
+      const secondSimple = closestParts[target[second]].simple;
+      const firstLoss = partError(target[first], firstSimple) - partError(target[first], parts[first]);
+      const secondLoss = partError(target[second], secondSimple) - partError(target[second], parts[second]);
+      if (firstLoss < secondLoss) parts[first] = firstSimple;
+      else parts[second] = secondSimple;
+    }
+
+    let count = 0;
+    const materialCounts = { block: 0, slab: 0, stair: 0 };
+    for (let y = 0; y < height; y++) {
+      for (let z = 0; z < depth; z++) {
+        for (let x = 0; x < width; x++) {
+          const index = (y * depth + z) * width + x;
+          if (x + 1 < width) keepStairsStraight(index, index + 1);
+          if (z + 1 < depth) keepStairsStraight(index, index + width);
+          if (parts[index]) {
+            data[index] = 1;
+            count++;
+            materialCounts[blockParts[parts[index]].kind]++;
+          }
+        }
+      }
+    }
+    return { ...volumeData(width, height, depth, data, count, parts), materialCounts };
+  }
+
+  function arcadeFacade({ profile, span, rise, support, wall, archCount, gap }) {
     const archWidth = span + 2 * wall;
     const height = support + rise + wall;
     const pitch = gap ? archWidth + gap : span + wall;
@@ -2820,6 +2922,19 @@ globalThis.BlockassoGeometry = (() => {
         }
       }
     }
+    return { width, height, facade };
+  }
+
+  function arcadeVolume(options) {
+    const { archDepth, useParts } = options;
+    if (useParts) {
+      const { span, rise, support, wall, gap } = options;
+      const { width, height, facade } = arcadeFacade({
+        ...options, span: 2 * span, rise: 2 * rise, support: 2 * support, wall: 2 * wall, gap: 2 * gap,
+      });
+      return mixedVolume(width / 2, height / 2, archDepth, (x, y) => facade[y * width + x]);
+    }
+    const { width, height, facade } = arcadeFacade(options);
     const data = new Uint8Array(width * height * archDepth);
     for (let y = 0; y < height; y++) {
       const row = facade.subarray(y * width, (y + 1) * width);
@@ -2829,7 +2944,9 @@ globalThis.BlockassoGeometry = (() => {
     return volumeData(width, height, archDepth, data, count);
   }
 
-  function columnVolume({ x: width, y: height, z: depth, style, turns, trim }) {
+  function columnVolume({ x, y, z, style, turns, trim, useParts }) {
+    const resolution = useParts ? 2 : 1;
+    const width = x * resolution, height = y * resolution, depth = z * resolution;
     const square = style === "stepped";
     const ribbed = style === "fluted" || style === "spiral";
     const edges = Array.from({ length: width * depth }, (_, i) => {
@@ -2839,7 +2956,7 @@ globalThis.BlockassoGeometry = (() => {
       const nearZ = Math.max(0, Math.abs(z) - 1 / depth);
       return { radius: square ? Math.max(nearX, nearZ) : Math.hypot(nearX, nearZ), angle: Math.atan2(z, x) };
     });
-    const band = trim ? Math.min(4, Math.floor(height / 4)) : 0;
+    const band = trim ? Math.min(4, Math.floor(y / 4)) * resolution : 0;
     const data = new Uint8Array(width * height * depth);
     let count = 0;
     for (let y = 0; y < height; y++) {
@@ -2862,14 +2979,18 @@ globalThis.BlockassoGeometry = (() => {
         }
       }
     }
+    if (useParts) {
+      return mixedVolume(x, y, z, (dx, dy, dz) => data[(dy * depth + dz) * width + dx]);
+    }
     return volumeData(width, height, depth, data, count);
   }
 
   function volumeShape(options) {
-    const { type, x: width, y: height, z: depth, hole, sides, filled, joinBlocks } = options;
+    const { type, x: width, y: height, z: depth, hole, sides, filled, joinBlocks, deathStar } = options;
     if (type === "arcade") return arcadeVolume(options);
     if (type === "column") return columnVolume(options);
     const pyramid = type === "pyramid";
+    const dish = type === "sphere" && deathStar;
     const xAxis = pyramid ? profile(width) : null;
     const zAxis = pyramid ? profile(depth) : null;
     // Keep a connected cap even at the tip of a tall or narrow rounded shape.
@@ -2880,10 +3001,12 @@ globalThis.BlockassoGeometry = (() => {
     const offset = (x, y, z) => (y * depth + z) * width + x;
     const valid = (x, y, z) => x >= 0 && x < width && y >= 0 && y < height && z >= 0 && z < depth;
     const solid = new Uint8Array(width * height * depth);
+    const recess = dish ? new Uint8Array(solid.length) : null;
     let count = 0;
     for (let y = 0; y < height; y++) {
       const elevation = y / (height - 1);
       const fromMiddle = Math.abs(2 * y + 1 - height);
+      const dishY = (2 * y + 1 - height) / height - .42;
       let radius = 1;
       switch (type) {
         case "sphere": radius = Math.max(minCapRadius, Math.sqrt(1 - (Math.max(0, fromMiddle - 1) / height) ** 2)); break;
@@ -2892,10 +3015,19 @@ globalThis.BlockassoGeometry = (() => {
         case "torus": radius = Math.sqrt(1 - (fromMiddle <= 1 ? 0 : fromMiddle / height) ** 2); break;
       }
       for (let z = 0; z < depth; z++) {
+        const dishZ = Math.max(0, Math.abs((2 * z + 1 - depth) / depth - 1.2) - 1 / depth);
+        const dishBand = .55 ** 2 - dishY ** 2 - dishZ ** 2;
         for (let x = 0; x < width; x++) {
           const inside = pyramid ? Math.max(xAxis[x], zAxis[z]) <= 1 - elevation + epsilon
             : horizontalProfile[z * width + x] <= radius + epsilon;
-          if (inside) { solid[offset(x, y, z)] = 1; count++; }
+          if (!inside) continue;
+          // A sphere centered beyond the front surface cuts a curved bowl.
+          if (recess && ((2 * x + 1 - width) / width) ** 2 < dishBand) {
+            recess[offset(x, y, z)] = 1;
+            continue;
+          }
+          solid[offset(x, y, z)] = 1;
+          count++;
         }
       }
     }
@@ -2921,23 +3053,30 @@ globalThis.BlockassoGeometry = (() => {
         }
       }
     }
-    return volumeData(width, height, depth, data, count);
+    const volume = volumeData(width, height, depth, data, count);
+    if (recess) volume.inRecess = (x, y, z) => valid(x, y, z) && Boolean(recess[offset(x, y, z)]);
+    return volume;
   }
 
   function slice(volume, axis, layer) {
     const width = axis === "x" ? volume.z : volume.x;
     const height = axis === "y" ? volume.z : volume.y;
     const data = new Uint8Array(width * height);
+    const parts = volume.parts ? new Uint8Array(data.length) : undefined;
     let count = 0;
     for (let row = 0; row < height; row++) {
       for (let col = 0; col < width; col++) {
-        const y = height - 1 - row;
-        const occupied = axis === "y" ? volume.has(col, layer - 1, row)
-          : axis === "x" ? volume.has(layer - 1, y, col) : volume.has(col, y, layer - 1);
-        if (occupied) { data[row * width + col] = 1; count++; }
+        const x = axis === "x" ? layer - 1 : col;
+        const y = axis === "y" ? layer - 1 : height - 1 - row;
+        const z = axis === "z" ? layer - 1 : axis === "y" ? row : col;
+        if (!volume.has(x, y, z)) continue;
+        const index = row * width + col;
+        data[index] = 1;
+        if (parts) parts[index] = volume.parts[(y * volume.z + z) * volume.x + x];
+        count++;
       }
     }
-    return { width, height, data, count, columnAxis: axis === "x" ? "Z" : "X", rowAxis: axis === "y" ? "Z" : "Y" };
+    return { width, height, data, count, parts, columnAxis: axis === "x" ? "Z" : "X", rowAxis: axis === "y" ? "Z" : "Y" };
   }
 
   function lineRuns(plane, direction, line) {
@@ -2948,27 +3087,30 @@ globalThis.BlockassoGeometry = (() => {
     const ranges = [];
     let count = 0;
     let first = 0;
+    let previous = 0;
     for (let position = 1; position <= length + 1; position++) {
       const x = row ? position - 1 : screenLine;
       const y = row ? screenLine : reversed ? plane.height - position : position - 1;
-      if (position <= length && plane.data[y * plane.width + x]) {
-        if (!first) first = position;
-        count++;
-      } else if (first) {
-        ranges.push([first, position - 1]);
-        first = 0;
+      const index = y * plane.width + x;
+      const part = position <= length ? (plane.parts ?? plane.data)[index] : 0;
+      if (part !== previous) {
+        if (first) ranges.push(plane.parts ? [first, position - 1, previous] : [first, position - 1]);
+        first = part ? position : 0;
+        previous = part;
       }
+      if (part) count++;
     }
     return { ranges, count, axis: row ? plane.columnAxis : plane.rowAxis };
   }
 
-  return { flatShape, volumeShape, slice, lineRuns };
+  return { flatShape, volumeShape, slice, lineRuns, blockParts, subcells };
 })();
 </script>
   <script>
 "use strict";
 
 globalThis.BlockassoShapeView = (() => {
+  const { blockParts, subcells } = BlockassoGeometry;
   function resizeCanvas(canvas, width, height) {
     const density = Math.min(devicePixelRatio || 1, 2, Math.sqrt(4_000_000 / (width * height)));
     const pixelWidth = Math.round(width * density), pixelHeight = Math.round(height * density);
@@ -3037,13 +3179,18 @@ globalThis.BlockassoShapeView = (() => {
     if (!row && selected >= firstX && selected < lastX) rect(selected, firstY, selected + 1, lastY);
 
     // Paint each occupied run together, including on densely filled large planes.
-    ctx.fillStyle = root.getPropertyValue("--shape-voxel");
+    const pieceColors = ["", root.getPropertyValue("--shape-voxel"),
+      root.getPropertyValue("--shape-slab"), root.getPropertyValue("--shape-stair")];
+    const cells = plane.parts ?? data;
+    const colorIndex = id => id >= 4 ? 3 : id >= 2 ? 2 : id;
     for (let r = firstY; r < lastY; r++) {
       let start = firstX;
       while (start < lastX) {
-        if (!data[r * width + start]) { start++; continue; }
+        const color = colorIndex(cells[r * width + start]);
+        if (!color) { start++; continue; }
         let end = start + 1;
-        while (end < lastX && data[r * width + end]) end++;
+        while (end < lastX && colorIndex(cells[r * width + end]) === color) end++;
+        ctx.fillStyle = pieceColors[color];
         rect(start, r, end, r + 1);
         start = end;
       }
@@ -3081,21 +3228,82 @@ globalThis.BlockassoShapeView = (() => {
   }
 
   const surfaces = new WeakMap();
+  const partialSurfaces = new WeakMap();
   // Each corner index stores its x, y and z offsets in three bits.
   const cubeFaces = [[0, 2, 6, 4], [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6], [0, 1, 3, 2], [4, 6, 7, 5]];
+  const faceSteps = [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]];
   const faceShades = [1, 1, 0, 0, 2, 2];
+  const faceEdges = cubeFaces.map((corners, face) => corners.map((corner, i) => {
+    const tangent = corner ^ corners[(i + 1) % 4];
+    const side = 7 ^ tangent ^ (1 << (face >> 1));
+    const direction = corner & side ? 1 : -1;
+    return [side === 1 ? direction : 0, side === 2 ? direction : 0, side === 4 ? direction : 0];
+  }));
+
+  function renderVolume(volume) {
+    if (!volume.parts) return volume;
+    if (partialSurfaces.has(volume)) return partialSurfaces.get(volume);
+    const { x, y, z, parts } = volume;
+    const expanded = {
+      x: 2 * x, y: 2 * y, z: 2 * z,
+      has(i, j, k) {
+        if (i < 0 || j < 0 || k < 0 || i >= 2 * x || j >= 2 * y || k >= 2 * z) return false;
+        const id = parts[((j >> 1) * z + (k >> 1)) * x + (i >> 1)];
+        const bit = (i & 1) | ((j & 1) << 1) | ((k & 1) << 2);
+        return Boolean(blockParts[id].mask & (1 << bit));
+      },
+      forEachSolid(visit) {
+        for (let j = 0; j < y; j++) {
+          for (let k = 0; k < z; k++) {
+            for (let i = 0; i < x; i++) {
+              const id = parts[(j * z + k) * x + i];
+              if (!id) continue;
+              const mask = blockParts[id].mask;
+              for (let bit = 0; bit < subcells.length; bit++) {
+                if (!(mask & (1 << bit))) continue;
+                const [dx, dy, dz] = subcells[bit];
+                visit(2 * i + dx, 2 * j + dy, 2 * k + dz);
+              }
+            }
+          }
+        }
+      },
+    };
+    partialSurfaces.set(volume, expanded);
+    return expanded;
+  }
 
   function exposedVoxels(volume) {
     const { has } = volume;
     const voxels = [];
+    function add(x, y, z) {
+      const mask = Number(!has(x - 1, y, z)) | (!has(x + 1, y, z) << 1)
+        | (!has(x, y - 1, z) << 2) | (!has(x, y + 1, z) << 3)
+        | (!has(x, y, z - 1) << 4) | (!has(x, y, z + 1) << 5);
+      if (!mask) return;
+      const edges = volume.forEachSolid ? faceSteps.map(([fx, fy, fz], face) => {
+        if (!(mask & (1 << face))) return 0;
+        let visible = 0;
+        for (const [edge, [dx, dy, dz]] of faceEdges[face].entries()) {
+          const i = x + dx, j = y + dy, k = z + dz;
+          const sameBlock = (i >> 1) === (x >> 1) && (j >> 1) === (y >> 1) && (k >> 1) === (z >> 1);
+          if (!sameBlock || !has(i, j, k) || has(i + fx, j + fy, k + fz)) visible |= 1 << edge;
+        }
+        return visible;
+      }) : undefined;
+      const recessed = volume.inRecess ? faceSteps.reduce((result, [dx, dy, dz], face) =>
+        volume.inRecess(x + dx, y + dy, z + dz) ? result | (1 << face) : result, 0) : 0;
+      voxels.push({ x, y, z, mask, edges, recessed });
+    }
+
+    if (volume.forEachSolid) {
+      volume.forEachSolid(add);
+      return voxels;
+    }
     for (let y = 0; y < volume.y; y++) {
       for (let z = 0; z < volume.z; z++) {
         for (let x = 0; x < volume.x; x++) {
-          if (!has(x, y, z)) continue;
-          const mask = Number(!has(x - 1, y, z)) | (!has(x + 1, y, z) << 1)
-            | (!has(x, y - 1, z) << 2) | (!has(x, y + 1, z) << 3)
-            | (!has(x, y, z - 1) << 4) | (!has(x, y, z + 1) << 5);
-          if (mask) voxels.push({ x, y, z, mask });
+          if (has(x, y, z)) add(x, y, z);
         }
       }
     }
@@ -3126,15 +3334,17 @@ globalThis.BlockassoShapeView = (() => {
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (!width || !height) return;
     const ctx = resizeCanvas(canvas, width, height);
+    const subdivision = volume.parts ? 2 : 1;
+    const model = renderVolume(volume);
 
     const sinYaw = Math.sin(camera.yaw), cosYaw = Math.cos(camera.yaw);
     const sinPitch = Math.sin(camera.pitch), cosPitch = Math.cos(camera.pitch);
-    const scale = camera.zoom * Math.min(width * .94 / Math.hypot(volume.x, volume.z),
-      height * .92 / Math.hypot(volume.x, volume.y, volume.z));
+    const scale = camera.zoom * Math.min(width * .94 / Math.hypot(model.x, model.z),
+      height * .92 / Math.hypot(model.x, model.y, model.z));
     const alongX = cosYaw * scale, alongZ = -sinYaw * scale;
     const downX = sinYaw * sinPitch * scale, downY = -cosPitch * scale, downZ = cosYaw * sinPitch * scale;
-    const startX = width * (.5 + camera.offsetX) - (volume.x * alongX + volume.z * alongZ) / 2;
-    const startY = height * (.5 + camera.offsetY) - (volume.x * downX + volume.y * downY + volume.z * downZ) / 2;
+    const startX = width * (.5 + camera.offsetX) - (model.x * alongX + model.z * alongZ) / 2;
+    const startY = height * (.5 + camera.offsetY) - (model.x * downX + model.y * downY + model.z * downZ) / 2;
     const corners = Array.from({ length: 8 }, (_, corner) => {
       const x = corner & 1, y = (corner >> 1) & 1, z = corner >> 2;
       return [x * alongX + z * alongZ, x * downX + y * downY + z * downZ];
@@ -3144,21 +3354,24 @@ globalThis.BlockassoShapeView = (() => {
     const light = document.documentElement.dataset.theme === "light";
     const base = light ? ["#5d997c", "#326a51", "#47856a"] : ["#8bc5a2", "#468066", "#629e80"];
     const selected = light ? ["#eac56c", "#ad7634", "#c89043"] : ["#f1ce7b", "#af793e", "#d4a557"];
-    const palette = [...base, ...selected];
+    const shadow = light ? ["#487761", "#274e40", "#356650"] : ["#598e76", "#2d5747", "#3b7059"];
+    const palette = [...base, ...selected, ...shadow];
     ctx.strokeStyle = light ? "#16352c50" : "#101c18a0";
-    ctx.lineWidth = Math.min(.7, scale * .14);
+    ctx.lineWidth = Math.min(.7, scale * subdivision * .14);
 
     // Voxels on the same depth diagonal cannot occlude one another, so draw them together.
-    for (const group of depthGroups(volume, facing)) {
+    for (const group of depthGroups(model, facing)) {
       const paths = [];
-      for (const { x, y, z, mask } of group) {
+      const strokes = [];
+      for (const { x, y, z, mask, edges, recessed } of group) {
         const px = startX + x * alongX + z * alongZ;
         const py = startY + x * downX + y * downY + z * downZ;
         if (px < -scale * 2 || px > width + scale * 2 || py < -scale * 2 || py > height + scale * 2) continue;
-        const highlight = (axis === "x" ? x : axis === "y" ? y : z) + 1 === layer;
+        const position = axis === "x" ? x : axis === "y" ? y : z;
+        const highlight = Math.floor(position / subdivision) + 1 === layer;
         for (const face of visible) {
           if (!(mask & (1 << face))) continue;
-          const shade = faceShades[face] + (highlight ? 3 : 0);
+          const shade = faceShades[face] + (highlight ? 3 : recessed & (1 << face) ? 6 : 0);
           const path = paths[shade] ??= new Path2D();
           const [a, b, c, d] = cubeFaces[face];
           path.moveTo(px + corners[a][0], py + corners[a][1]);
@@ -3166,12 +3379,24 @@ globalThis.BlockassoShapeView = (() => {
           path.lineTo(px + corners[c][0], py + corners[c][1]);
           path.lineTo(px + corners[d][0], py + corners[d][1]);
           path.closePath();
+          if (edges?.[face]) {
+            const stroke = strokes[shade] ??= new Path2D();
+            const faceCorners = cubeFaces[face];
+            for (let edge = 0; edge < 4; edge++) {
+              if (!(edges[face] & (1 << edge))) continue;
+              const [ax, ay] = corners[faceCorners[edge]];
+              const [bx, by] = corners[faceCorners[(edge + 1) % 4]];
+              stroke.moveTo(px + ax, py + ay);
+              stroke.lineTo(px + bx, py + by);
+            }
+          }
         }
       }
       paths.forEach((path, shade) => {
         ctx.fillStyle = palette[shade];
         ctx.fill(path);
-        ctx.stroke(path);
+        if (subdivision === 1) ctx.stroke(path);
+        else if (strokes[shade]) ctx.stroke(strokes[shade]);
       });
     }
   }
@@ -3183,7 +3408,7 @@ globalThis.BlockassoShapeView = (() => {
 "use strict";
 
 (() => {
-  const { flatShape, volumeShape, slice, lineRuns } = BlockassoGeometry;
+  const { flatShape, volumeShape, slice, lineRuns, blockParts } = BlockassoGeometry;
   const { grid, orbit, planeLayout } = BlockassoShapeView;
   const { t, number, percent } = BlockassoLanguage;
   const $ = id => document.getElementById(id);
@@ -3207,6 +3432,8 @@ globalThis.BlockassoShapeView = (() => {
   const modelCanvas = $("shape-isometric");
   const planCanvas = $("shape-grid");
   const joinBlocks = $("shape-join-blocks");
+  const useParts = $("shape-use-parts");
+  const deathStar = $("shape-death-star");
   const initialCamera = { yaw: Math.PI / 4, pitch: Math.PI / 6, zoom: 1, offsetX: 0, offsetY: 0 };
   const initialPlanCamera = { zoom: 1, offsetX: 0, offsetY: 0 };
   const pitchLimit = 85 * Math.PI / 180;
@@ -3273,10 +3500,12 @@ globalThis.BlockassoShapeView = (() => {
     $("shape-2d-settings").hidden = is3D();
     $("shape-3d-settings").hidden = !is3D();
     $("shape-hole-field").hidden = selected.type !== "torus";
+    $("shape-death-star-field").hidden = selected.type !== "sphere";
     $("shape-dome-field").hidden = selected.type !== "dome";
     $("shape-size-fields").hidden = selected.type === "arcade";
     $("shape-arcade-settings").hidden = selected.type !== "arcade";
     $("shape-column-settings").hidden = selected.type !== "column";
+    $("shape-parts-field").hidden = !architectural;
     $("shape-column-turns-field").hidden = column.style !== "spiral";
     $("shape-angle-settings").hidden = selected.type !== "arc" && selected.type !== "semicircle";
     $("shape-angle-note").hidden = $("shape-angle-settings").hidden;
@@ -3287,9 +3516,21 @@ globalThis.BlockassoShapeView = (() => {
     $("shape-fill").value = String(selected.filled);
     if (is3D() && selected.type !== "arcade") {
       const size = selected.type === "column" ? column : selected;
-      for (const axis of ["x", "y", "z"]) $(`shape-${axis}`).value = size[axis];
+      for (const axis of ["x", "y", "z"]) {
+        const input = $(`shape-${axis}`);
+        input.min = selected.type === "column" && axis !== "y" ? 2 : 3;
+        input.value = size[axis];
+      }
     }
     if (selected.type === "arcade") syncArcRise();
+  }
+
+  function pieceLabel(id) {
+    const piece = blockParts[id];
+    if (piece.kind === "block") return t("Bloque entero");
+    if (piece.kind === "slab") return t(piece.top ? "Losa superior" : "Losa inferior");
+    const direction = piece.dx < 0 ? "X− ←" : piece.dx > 0 ? "X+ →" : piece.dz < 0 ? "Z− ↑" : "Z+ ↓";
+    return `${t(piece.top ? "Escalera invertida" : "Escalera normal")} · ${direction}`;
   }
 
   function paintGuide() {
@@ -3303,13 +3544,19 @@ globalThis.BlockassoShapeView = (() => {
     choose(directionButtons, "shapeDirection", direction);
     const result = lineRuns(plane, direction, line);
     $("shape-line-count").textContent = t("{blocks} en esta línea", { blocks: blockCount(result.count) });
-    $("shape-runs").replaceChildren(...result.ranges.map(([first, last]) => {
+    $("shape-runs").replaceChildren(...result.ranges.map(([first, last, piece]) => {
       const item = document.createElement("li");
       const range = document.createElement("strong");
       const count = document.createElement("span");
       range.textContent = `${result.axis} ${first === last ? first : `${first}–${last}`}`;
       count.textContent = blockCount(last - first + 1);
       item.append(range, count);
+      if (piece) {
+        const label = document.createElement("small");
+        label.className = "shape-run-piece";
+        label.textContent = pieceLabel(piece);
+        item.append(label);
+      }
       return item;
     }));
     $("shape-runs").hidden = result.ranges.length === 0;
@@ -3319,11 +3566,22 @@ globalThis.BlockassoShapeView = (() => {
     if (shapesPage.hidden || !geometry) return;
     const model = is3D() && view === "model";
     const selected = settings[dimension];
-    $("shape-title").textContent = t(names[dimension][selected.type]);
+    $("shape-title").textContent = t(selected.type === "sphere" && deathStar.checked
+      ? "Estrella de la Muerte" : names[dimension][selected.type]);
     $("shape-dimensions").textContent = is3D()
       ? `X ${geometry.x} × Y ${geometry.y} × Z ${geometry.z}`
       : t("{width} columnas × {height} filas", geometry);
     $("shape-total").textContent = t("{blocks} en total", { blocks: blockCount(geometry.count) });
+    const materials = geometry.materialCounts;
+    $("shape-materials").hidden = !materials;
+    $("shape-piece-note").hidden = !materials?.stair;
+    if (materials) {
+      for (const [kind, count] of Object.entries(materials)) {
+        const label = $(`shape-${kind}-count`);
+        label.parentElement.hidden = count === 0;
+        label.textContent = number(count);
+      }
+    }
     $("shape-plane-status").textContent = is3D()
       ? t("{axis} {layer} de {size} · {blocks} en el plano",
         { axis: axis.toUpperCase(), layer, size: geometry[axis], blocks: blockCount(plane.count) })
@@ -3368,7 +3626,7 @@ globalThis.BlockassoShapeView = (() => {
   }
 
   function rebuild(centerLine = false) {
-    const options = { ...settings[dimension], joinBlocks: joinBlocks.checked };
+    const options = { ...settings[dimension], joinBlocks: joinBlocks.checked, useParts: useParts.checked, deathStar: deathStar.checked };
     if (options.type === "arcade") Object.assign(options, arcade, { rise: arcRise() });
     if (options.type === "column") Object.assign(options, column);
     const updated = is3D() ? volumeShape(options) : flatShape(options);
@@ -3434,6 +3692,8 @@ globalThis.BlockassoShapeView = (() => {
     rebuild();
   });
   joinBlocks.addEventListener("change", () => rebuild());
+  useParts.addEventListener("change", () => rebuild());
+  deathStar.addEventListener("change", () => rebuild());
   for (const key of ["start", "sweep", "x", "y", "z", "hole"]) {
     $(`shape-${key}`).addEventListener("change", event => {
       const input = event.target;

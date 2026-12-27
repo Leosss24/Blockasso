@@ -36,6 +36,10 @@ En **Domo**, la base puede ser circular o tener 5, 6, 7, 8, 10 o 12 lados. En **
 
 En **Columna decorativa** puedes elegir entre lisa, estriada, salomónica y cuadrada escalonada, y activar la base y el capitel. El estilo salomónico también admite ajustar las vueltas de la espiral.
 
+Las arcadas y columnas decorativas usan escaleras y losas para ajustar los perfiles a medio bloque. La guía indica si una losa va arriba o abajo y hacia dónde mira la cara entera de cada escalera. En **Usar escaleras y losas** puedes volver al diseño con bloques enteros.
+
+En **Esfera**, la opción **Estrella de la Muerte** añade un rebaje circular a un lateral.
+
 La **Guía de colocación** indica los tramos de bloques de la fila o columna elegida. Todas las posiciones empiezan en 1 dentro de la forma.
 
 ## Usar los atajos desde Minecraft

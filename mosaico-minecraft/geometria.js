@@ -10,6 +10,30 @@ globalThis.BlockassoGeometry = (() => {
   const joinedSteps2D = joinedSteps3D.filter(([, y]) => y === 0).map(([x, , z]) => [x, z]);
   const epsilon = 1e-9;
   const modulo = (value, limit) => ((value % limit) + limit) % limit;
+  const subcells = Array.from({ length: 8 }, (_, bit) => [bit & 1, (bit >> 1) & 1, bit >> 2]);
+  const maskFor = test => subcells.reduce((mask, point, bit) => mask | (test(...point) ? 1 << bit : 0), 0);
+  const stairDirections = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  const blockParts = [
+    { kind: "empty", mask: 0 },
+    { kind: "block", mask: 255 },
+    { kind: "slab", top: false, mask: maskFor((x, y) => y === 0) },
+    { kind: "slab", top: true, mask: maskFor((x, y) => y === 1) },
+    ...[false, true].flatMap(top => stairDirections.map(([dx, dz]) => ({
+      kind: "stair", top, dx, dz,
+      mask: maskFor((x, y, z) => y === Number(top) || dx * (2 * x - 1) + dz * (2 * z - 1) > 0),
+    }))),
+  ];
+  const bitCount = Array.from({ length: 256 }, (_, mask) => subcells.reduce((sum, _, bit) => sum + ((mask >> bit) & 1), 0));
+  // Prefer an open space at ties, so a detail is never filled merely to round up.
+  const partError = (mask, id) => bitCount[mask ^ blockParts[id].mask] * 10 + bitCount[blockParts[id].mask & ~mask];
+  const closestParts = Array.from({ length: 256 }, (_, mask) => {
+    let best = 0, simple = 0;
+    for (let id = 1; id < blockParts.length; id++) {
+      if (partError(mask, id) < partError(mask, best)) best = id;
+      if (id < 4 && partError(mask, id) < partError(mask, simple)) simple = id;
+    }
+    return { best, simple };
+  });
 
   function heading(x, y) {
     return modulo(Math.atan2(-y, x) * 180 / Math.PI, 360);
@@ -137,9 +161,9 @@ globalThis.BlockassoGeometry = (() => {
     return distances;
   }
 
-  function volumeData(width, height, depth, data, count) {
+  function volumeData(width, height, depth, data, count, parts) {
     return {
-      x: width, y: height, z: depth, data, count,
+      x: width, y: height, z: depth, data, count, parts,
       has(x, y, z) {
         return x >= 0 && x < width && y >= 0 && y < height && z >= 0 && z < depth
           && Boolean(data[(y * depth + z) * width + x]);
@@ -147,7 +171,54 @@ globalThis.BlockassoGeometry = (() => {
     };
   }
 
-  function arcadeVolume({ profile, span, rise, support, wall, archCount, gap, archDepth }) {
+  function mixedVolume(width, height, depth, sample) {
+    const data = new Uint8Array(width * height * depth);
+    const target = new Uint8Array(data.length);
+    const parts = new Uint8Array(data.length);
+    for (let y = 0; y < height; y++) {
+      for (let z = 0; z < depth; z++) {
+        for (let x = 0; x < width; x++) {
+          const index = (y * depth + z) * width + x;
+          const mask = maskFor((dx, dy, dz) => sample(2 * x + dx, 2 * y + dy, 2 * z + dz));
+          target[index] = mask;
+          parts[index] = closestParts[mask].best;
+        }
+      }
+    }
+
+    function keepStairsStraight(first, second) {
+      if (parts[first] < 4 || parts[second] < 4) return;
+      const a = blockParts[parts[first]], b = blockParts[parts[second]];
+      if (a.top !== b.top || a.dx * b.dx + a.dz * b.dz !== 0) return;
+      // Neighboring perpendicular stairs can automatically turn into corners in Minecraft.
+      const firstSimple = closestParts[target[first]].simple;
+      const secondSimple = closestParts[target[second]].simple;
+      const firstLoss = partError(target[first], firstSimple) - partError(target[first], parts[first]);
+      const secondLoss = partError(target[second], secondSimple) - partError(target[second], parts[second]);
+      if (firstLoss < secondLoss) parts[first] = firstSimple;
+      else parts[second] = secondSimple;
+    }
+
+    let count = 0;
+    const materialCounts = { block: 0, slab: 0, stair: 0 };
+    for (let y = 0; y < height; y++) {
+      for (let z = 0; z < depth; z++) {
+        for (let x = 0; x < width; x++) {
+          const index = (y * depth + z) * width + x;
+          if (x + 1 < width) keepStairsStraight(index, index + 1);
+          if (z + 1 < depth) keepStairsStraight(index, index + width);
+          if (parts[index]) {
+            data[index] = 1;
+            count++;
+            materialCounts[blockParts[parts[index]].kind]++;
+          }
+        }
+      }
+    }
+    return { ...volumeData(width, height, depth, data, count, parts), materialCounts };
+  }
+
+  function arcadeFacade({ profile, span, rise, support, wall, archCount, gap }) {
     const archWidth = span + 2 * wall;
     const height = support + rise + wall;
     const pitch = gap ? archWidth + gap : span + wall;
@@ -212,6 +283,19 @@ globalThis.BlockassoGeometry = (() => {
         }
       }
     }
+    return { width, height, facade };
+  }
+
+  function arcadeVolume(options) {
+    const { archDepth, useParts } = options;
+    if (useParts) {
+      const { span, rise, support, wall, gap } = options;
+      const { width, height, facade } = arcadeFacade({
+        ...options, span: 2 * span, rise: 2 * rise, support: 2 * support, wall: 2 * wall, gap: 2 * gap,
+      });
+      return mixedVolume(width / 2, height / 2, archDepth, (x, y) => facade[y * width + x]);
+    }
+    const { width, height, facade } = arcadeFacade(options);
     const data = new Uint8Array(width * height * archDepth);
     for (let y = 0; y < height; y++) {
       const row = facade.subarray(y * width, (y + 1) * width);
@@ -221,7 +305,9 @@ globalThis.BlockassoGeometry = (() => {
     return volumeData(width, height, archDepth, data, count);
   }
 
-  function columnVolume({ x: width, y: height, z: depth, style, turns, trim }) {
+  function columnVolume({ x, y, z, style, turns, trim, useParts }) {
+    const resolution = useParts ? 2 : 1;
+    const width = x * resolution, height = y * resolution, depth = z * resolution;
     const square = style === "stepped";
     const ribbed = style === "fluted" || style === "spiral";
     const edges = Array.from({ length: width * depth }, (_, i) => {
@@ -231,7 +317,7 @@ globalThis.BlockassoGeometry = (() => {
       const nearZ = Math.max(0, Math.abs(z) - 1 / depth);
       return { radius: square ? Math.max(nearX, nearZ) : Math.hypot(nearX, nearZ), angle: Math.atan2(z, x) };
     });
-    const band = trim ? Math.min(4, Math.floor(height / 4)) : 0;
+    const band = trim ? Math.min(4, Math.floor(y / 4)) * resolution : 0;
     const data = new Uint8Array(width * height * depth);
     let count = 0;
     for (let y = 0; y < height; y++) {
@@ -254,14 +340,18 @@ globalThis.BlockassoGeometry = (() => {
         }
       }
     }
+    if (useParts) {
+      return mixedVolume(x, y, z, (dx, dy, dz) => data[(dy * depth + dz) * width + dx]);
+    }
     return volumeData(width, height, depth, data, count);
   }
 
   function volumeShape(options) {
-    const { type, x: width, y: height, z: depth, hole, sides, filled, joinBlocks } = options;
+    const { type, x: width, y: height, z: depth, hole, sides, filled, joinBlocks, deathStar } = options;
     if (type === "arcade") return arcadeVolume(options);
     if (type === "column") return columnVolume(options);
     const pyramid = type === "pyramid";
+    const dish = type === "sphere" && deathStar;
     const xAxis = pyramid ? profile(width) : null;
     const zAxis = pyramid ? profile(depth) : null;
     // Keep a connected cap even at the tip of a tall or narrow rounded shape.
@@ -272,10 +362,12 @@ globalThis.BlockassoGeometry = (() => {
     const offset = (x, y, z) => (y * depth + z) * width + x;
     const valid = (x, y, z) => x >= 0 && x < width && y >= 0 && y < height && z >= 0 && z < depth;
     const solid = new Uint8Array(width * height * depth);
+    const recess = dish ? new Uint8Array(solid.length) : null;
     let count = 0;
     for (let y = 0; y < height; y++) {
       const elevation = y / (height - 1);
       const fromMiddle = Math.abs(2 * y + 1 - height);
+      const dishY = (2 * y + 1 - height) / height - .42;
       let radius = 1;
       switch (type) {
         case "sphere": radius = Math.max(minCapRadius, Math.sqrt(1 - (Math.max(0, fromMiddle - 1) / height) ** 2)); break;
@@ -284,10 +376,19 @@ globalThis.BlockassoGeometry = (() => {
         case "torus": radius = Math.sqrt(1 - (fromMiddle <= 1 ? 0 : fromMiddle / height) ** 2); break;
       }
       for (let z = 0; z < depth; z++) {
+        const dishZ = Math.max(0, Math.abs((2 * z + 1 - depth) / depth - 1.2) - 1 / depth);
+        const dishBand = .55 ** 2 - dishY ** 2 - dishZ ** 2;
         for (let x = 0; x < width; x++) {
           const inside = pyramid ? Math.max(xAxis[x], zAxis[z]) <= 1 - elevation + epsilon
             : horizontalProfile[z * width + x] <= radius + epsilon;
-          if (inside) { solid[offset(x, y, z)] = 1; count++; }
+          if (!inside) continue;
+          // A sphere centered beyond the front surface cuts a curved bowl.
+          if (recess && ((2 * x + 1 - width) / width) ** 2 < dishBand) {
+            recess[offset(x, y, z)] = 1;
+            continue;
+          }
+          solid[offset(x, y, z)] = 1;
+          count++;
         }
       }
     }
@@ -313,23 +414,30 @@ globalThis.BlockassoGeometry = (() => {
         }
       }
     }
-    return volumeData(width, height, depth, data, count);
+    const volume = volumeData(width, height, depth, data, count);
+    if (recess) volume.inRecess = (x, y, z) => valid(x, y, z) && Boolean(recess[offset(x, y, z)]);
+    return volume;
   }
 
   function slice(volume, axis, layer) {
     const width = axis === "x" ? volume.z : volume.x;
     const height = axis === "y" ? volume.z : volume.y;
     const data = new Uint8Array(width * height);
+    const parts = volume.parts ? new Uint8Array(data.length) : undefined;
     let count = 0;
     for (let row = 0; row < height; row++) {
       for (let col = 0; col < width; col++) {
-        const y = height - 1 - row;
-        const occupied = axis === "y" ? volume.has(col, layer - 1, row)
-          : axis === "x" ? volume.has(layer - 1, y, col) : volume.has(col, y, layer - 1);
-        if (occupied) { data[row * width + col] = 1; count++; }
+        const x = axis === "x" ? layer - 1 : col;
+        const y = axis === "y" ? layer - 1 : height - 1 - row;
+        const z = axis === "z" ? layer - 1 : axis === "y" ? row : col;
+        if (!volume.has(x, y, z)) continue;
+        const index = row * width + col;
+        data[index] = 1;
+        if (parts) parts[index] = volume.parts[(y * volume.z + z) * volume.x + x];
+        count++;
       }
     }
-    return { width, height, data, count, columnAxis: axis === "x" ? "Z" : "X", rowAxis: axis === "y" ? "Z" : "Y" };
+    return { width, height, data, count, parts, columnAxis: axis === "x" ? "Z" : "X", rowAxis: axis === "y" ? "Z" : "Y" };
   }
 
   function lineRuns(plane, direction, line) {
@@ -340,19 +448,21 @@ globalThis.BlockassoGeometry = (() => {
     const ranges = [];
     let count = 0;
     let first = 0;
+    let previous = 0;
     for (let position = 1; position <= length + 1; position++) {
       const x = row ? position - 1 : screenLine;
       const y = row ? screenLine : reversed ? plane.height - position : position - 1;
-      if (position <= length && plane.data[y * plane.width + x]) {
-        if (!first) first = position;
-        count++;
-      } else if (first) {
-        ranges.push([first, position - 1]);
-        first = 0;
+      const index = y * plane.width + x;
+      const part = position <= length ? (plane.parts ?? plane.data)[index] : 0;
+      if (part !== previous) {
+        if (first) ranges.push(plane.parts ? [first, position - 1, previous] : [first, position - 1]);
+        first = part ? position : 0;
+        previous = part;
       }
+      if (part) count++;
     }
     return { ranges, count, axis: row ? plane.columnAxis : plane.rowAxis };
   }
 
-  return { flatShape, volumeShape, slice, lineRuns };
+  return { flatShape, volumeShape, slice, lineRuns, blockParts, subcells };
 })();

@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const { flatShape, volumeShape, slice, lineRuns } = BlockassoGeometry;
+  const { flatShape, volumeShape, slice, lineRuns, blockParts } = BlockassoGeometry;
   const { grid, orbit, planeLayout } = BlockassoShapeView;
   const { t, number, percent } = BlockassoLanguage;
   const $ = id => document.getElementById(id);
@@ -25,6 +25,8 @@
   const modelCanvas = $("shape-isometric");
   const planCanvas = $("shape-grid");
   const joinBlocks = $("shape-join-blocks");
+  const useParts = $("shape-use-parts");
+  const deathStar = $("shape-death-star");
   const initialCamera = { yaw: Math.PI / 4, pitch: Math.PI / 6, zoom: 1, offsetX: 0, offsetY: 0 };
   const initialPlanCamera = { zoom: 1, offsetX: 0, offsetY: 0 };
   const pitchLimit = 85 * Math.PI / 180;
@@ -91,10 +93,12 @@
     $("shape-2d-settings").hidden = is3D();
     $("shape-3d-settings").hidden = !is3D();
     $("shape-hole-field").hidden = selected.type !== "torus";
+    $("shape-death-star-field").hidden = selected.type !== "sphere";
     $("shape-dome-field").hidden = selected.type !== "dome";
     $("shape-size-fields").hidden = selected.type === "arcade";
     $("shape-arcade-settings").hidden = selected.type !== "arcade";
     $("shape-column-settings").hidden = selected.type !== "column";
+    $("shape-parts-field").hidden = !architectural;
     $("shape-column-turns-field").hidden = column.style !== "spiral";
     $("shape-angle-settings").hidden = selected.type !== "arc" && selected.type !== "semicircle";
     $("shape-angle-note").hidden = $("shape-angle-settings").hidden;
@@ -105,9 +109,21 @@
     $("shape-fill").value = String(selected.filled);
     if (is3D() && selected.type !== "arcade") {
       const size = selected.type === "column" ? column : selected;
-      for (const axis of ["x", "y", "z"]) $(`shape-${axis}`).value = size[axis];
+      for (const axis of ["x", "y", "z"]) {
+        const input = $(`shape-${axis}`);
+        input.min = selected.type === "column" && axis !== "y" ? 2 : 3;
+        input.value = size[axis];
+      }
     }
     if (selected.type === "arcade") syncArcRise();
+  }
+
+  function pieceLabel(id) {
+    const piece = blockParts[id];
+    if (piece.kind === "block") return t("Bloque entero");
+    if (piece.kind === "slab") return t(piece.top ? "Losa superior" : "Losa inferior");
+    const direction = piece.dx < 0 ? "X− ←" : piece.dx > 0 ? "X+ →" : piece.dz < 0 ? "Z− ↑" : "Z+ ↓";
+    return `${t(piece.top ? "Escalera invertida" : "Escalera normal")} · ${direction}`;
   }
 
   function paintGuide() {
@@ -121,13 +137,19 @@
     choose(directionButtons, "shapeDirection", direction);
     const result = lineRuns(plane, direction, line);
     $("shape-line-count").textContent = t("{blocks} en esta línea", { blocks: blockCount(result.count) });
-    $("shape-runs").replaceChildren(...result.ranges.map(([first, last]) => {
+    $("shape-runs").replaceChildren(...result.ranges.map(([first, last, piece]) => {
       const item = document.createElement("li");
       const range = document.createElement("strong");
       const count = document.createElement("span");
       range.textContent = `${result.axis} ${first === last ? first : `${first}–${last}`}`;
       count.textContent = blockCount(last - first + 1);
       item.append(range, count);
+      if (piece) {
+        const label = document.createElement("small");
+        label.className = "shape-run-piece";
+        label.textContent = pieceLabel(piece);
+        item.append(label);
+      }
       return item;
     }));
     $("shape-runs").hidden = result.ranges.length === 0;
@@ -137,11 +159,22 @@
     if (shapesPage.hidden || !geometry) return;
     const model = is3D() && view === "model";
     const selected = settings[dimension];
-    $("shape-title").textContent = t(names[dimension][selected.type]);
+    $("shape-title").textContent = t(selected.type === "sphere" && deathStar.checked
+      ? "Estrella de la Muerte" : names[dimension][selected.type]);
     $("shape-dimensions").textContent = is3D()
       ? `X ${geometry.x} × Y ${geometry.y} × Z ${geometry.z}`
       : t("{width} columnas × {height} filas", geometry);
     $("shape-total").textContent = t("{blocks} en total", { blocks: blockCount(geometry.count) });
+    const materials = geometry.materialCounts;
+    $("shape-materials").hidden = !materials;
+    $("shape-piece-note").hidden = !materials?.stair;
+    if (materials) {
+      for (const [kind, count] of Object.entries(materials)) {
+        const label = $(`shape-${kind}-count`);
+        label.parentElement.hidden = count === 0;
+        label.textContent = number(count);
+      }
+    }
     $("shape-plane-status").textContent = is3D()
       ? t("{axis} {layer} de {size} · {blocks} en el plano",
         { axis: axis.toUpperCase(), layer, size: geometry[axis], blocks: blockCount(plane.count) })
@@ -186,7 +219,7 @@
   }
 
   function rebuild(centerLine = false) {
-    const options = { ...settings[dimension], joinBlocks: joinBlocks.checked };
+    const options = { ...settings[dimension], joinBlocks: joinBlocks.checked, useParts: useParts.checked, deathStar: deathStar.checked };
     if (options.type === "arcade") Object.assign(options, arcade, { rise: arcRise() });
     if (options.type === "column") Object.assign(options, column);
     const updated = is3D() ? volumeShape(options) : flatShape(options);
@@ -252,6 +285,8 @@
     rebuild();
   });
   joinBlocks.addEventListener("change", () => rebuild());
+  useParts.addEventListener("change", () => rebuild());
+  deathStar.addEventListener("change", () => rebuild());
   for (const key of ["start", "sweep", "x", "y", "z", "hole"]) {
     $(`shape-${key}`).addEventListener("change", event => {
       const input = event.target;

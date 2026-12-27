@@ -277,6 +277,11 @@
         </div>
         <footer class="artwork-footer shape-footer">
           <span id="shape-total"></span>
+          <ul class="shape-materials" id="shape-materials" aria-label="Piezas para construir" hidden>
+            <li data-piece="block"><strong id="shape-block-count"></strong> <span>Bloques enteros</span></li>
+            <li data-piece="slab"><strong id="shape-slab-count"></strong> <span>Losas</span></li>
+            <li data-piece="stair"><strong id="shape-stair-count"></strong> <span>Escaleras</span></li>
+          </ul>
           <span id="shape-plane-status"></span>
         </footer>
       </section>
@@ -314,6 +319,10 @@
             <label class="shape-field" id="shape-hole-field" for="shape-hole" hidden>Abertura del toro (%)
               <input id="shape-hole" type="number" min="10" max="75" value="40">
             </label>
+            <label class="shape-join" id="shape-death-star-field" hidden>
+              <span>Estrella de la Muerte</span>
+              <input id="shape-death-star" type="checkbox" autocomplete="off">
+            </label>
             <label class="shape-field" id="shape-dome-field" for="shape-dome-sides" hidden>Base de la cúpula
               <select id="shape-dome-sides">
                 <option value="0">Circular</option>
@@ -335,7 +344,7 @@
                 </select>
               </label>
               <div class="shape-fields architecture-fields">
-                <label for="shape-arch-span">Anchura del hueco<input id="shape-arch-span" type="number" min="3" max="35" value="13"></label>
+                <label for="shape-arch-span">Anchura del hueco<input id="shape-arch-span" type="number" min="2" max="35" value="13"></label>
                 <label for="shape-arch-rise">Altura de la curva<input id="shape-arch-rise" type="number" min="1" max="35" value="7"></label>
                 <label for="shape-arch-support">Altura de los pilares<input id="shape-arch-support" type="number" min="0" max="42" value="8"></label>
                 <label for="shape-arch-wall">Grosor del arco<input id="shape-arch-wall" type="number" min="1" max="6" value="2"></label>
@@ -362,6 +371,10 @@
                 <input id="shape-column-trim" type="checkbox" checked>
               </label>
             </div>
+            <label class="shape-join" id="shape-parts-field" hidden>
+              <span>Usar escaleras y losas</span>
+              <input id="shape-use-parts" type="checkbox" checked>
+            </label>
           </div>
           <label class="shape-field" id="shape-fill-field" for="shape-fill">Construcción
             <select id="shape-fill"></select>
@@ -374,6 +387,7 @@
 
         <section class="panel shape-guide" aria-labelledby="shape-guide-title">
           <h2 id="shape-guide-title">Guía de colocación</h2>
+          <p class="shape-note" id="shape-piece-note" hidden>En las escaleras, la flecha indica hacia dónde mira la cara entera.</p>
           <div id="shape-layer-controls" hidden>
             <label class="shape-field" for="shape-axis">Eje del corte
               <select id="shape-axis">

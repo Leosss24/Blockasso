@@ -1,6 +1,7 @@
 "use strict";
 
 globalThis.BlockassoShapeView = (() => {
+  const { blockParts, subcells } = BlockassoGeometry;
   function resizeCanvas(canvas, width, height) {
     const density = Math.min(devicePixelRatio || 1, 2, Math.sqrt(4_000_000 / (width * height)));
     const pixelWidth = Math.round(width * density), pixelHeight = Math.round(height * density);
@@ -69,13 +70,18 @@ globalThis.BlockassoShapeView = (() => {
     if (!row && selected >= firstX && selected < lastX) rect(selected, firstY, selected + 1, lastY);
 
     // Paint each occupied run together, including on densely filled large planes.
-    ctx.fillStyle = root.getPropertyValue("--shape-voxel");
+    const pieceColors = ["", root.getPropertyValue("--shape-voxel"),
+      root.getPropertyValue("--shape-slab"), root.getPropertyValue("--shape-stair")];
+    const cells = plane.parts ?? data;
+    const colorIndex = id => id >= 4 ? 3 : id >= 2 ? 2 : id;
     for (let r = firstY; r < lastY; r++) {
       let start = firstX;
       while (start < lastX) {
-        if (!data[r * width + start]) { start++; continue; }
+        const color = colorIndex(cells[r * width + start]);
+        if (!color) { start++; continue; }
         let end = start + 1;
-        while (end < lastX && data[r * width + end]) end++;
+        while (end < lastX && colorIndex(cells[r * width + end]) === color) end++;
+        ctx.fillStyle = pieceColors[color];
         rect(start, r, end, r + 1);
         start = end;
       }
@@ -113,21 +119,82 @@ globalThis.BlockassoShapeView = (() => {
   }
 
   const surfaces = new WeakMap();
+  const partialSurfaces = new WeakMap();
   // Each corner index stores its x, y and z offsets in three bits.
   const cubeFaces = [[0, 2, 6, 4], [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6], [0, 1, 3, 2], [4, 6, 7, 5]];
+  const faceSteps = [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]];
   const faceShades = [1, 1, 0, 0, 2, 2];
+  const faceEdges = cubeFaces.map((corners, face) => corners.map((corner, i) => {
+    const tangent = corner ^ corners[(i + 1) % 4];
+    const side = 7 ^ tangent ^ (1 << (face >> 1));
+    const direction = corner & side ? 1 : -1;
+    return [side === 1 ? direction : 0, side === 2 ? direction : 0, side === 4 ? direction : 0];
+  }));
+
+  function renderVolume(volume) {
+    if (!volume.parts) return volume;
+    if (partialSurfaces.has(volume)) return partialSurfaces.get(volume);
+    const { x, y, z, parts } = volume;
+    const expanded = {
+      x: 2 * x, y: 2 * y, z: 2 * z,
+      has(i, j, k) {
+        if (i < 0 || j < 0 || k < 0 || i >= 2 * x || j >= 2 * y || k >= 2 * z) return false;
+        const id = parts[((j >> 1) * z + (k >> 1)) * x + (i >> 1)];
+        const bit = (i & 1) | ((j & 1) << 1) | ((k & 1) << 2);
+        return Boolean(blockParts[id].mask & (1 << bit));
+      },
+      forEachSolid(visit) {
+        for (let j = 0; j < y; j++) {
+          for (let k = 0; k < z; k++) {
+            for (let i = 0; i < x; i++) {
+              const id = parts[(j * z + k) * x + i];
+              if (!id) continue;
+              const mask = blockParts[id].mask;
+              for (let bit = 0; bit < subcells.length; bit++) {
+                if (!(mask & (1 << bit))) continue;
+                const [dx, dy, dz] = subcells[bit];
+                visit(2 * i + dx, 2 * j + dy, 2 * k + dz);
+              }
+            }
+          }
+        }
+      },
+    };
+    partialSurfaces.set(volume, expanded);
+    return expanded;
+  }
 
   function exposedVoxels(volume) {
     const { has } = volume;
     const voxels = [];
+    function add(x, y, z) {
+      const mask = Number(!has(x - 1, y, z)) | (!has(x + 1, y, z) << 1)
+        | (!has(x, y - 1, z) << 2) | (!has(x, y + 1, z) << 3)
+        | (!has(x, y, z - 1) << 4) | (!has(x, y, z + 1) << 5);
+      if (!mask) return;
+      const edges = volume.forEachSolid ? faceSteps.map(([fx, fy, fz], face) => {
+        if (!(mask & (1 << face))) return 0;
+        let visible = 0;
+        for (const [edge, [dx, dy, dz]] of faceEdges[face].entries()) {
+          const i = x + dx, j = y + dy, k = z + dz;
+          const sameBlock = (i >> 1) === (x >> 1) && (j >> 1) === (y >> 1) && (k >> 1) === (z >> 1);
+          if (!sameBlock || !has(i, j, k) || has(i + fx, j + fy, k + fz)) visible |= 1 << edge;
+        }
+        return visible;
+      }) : undefined;
+      const recessed = volume.inRecess ? faceSteps.reduce((result, [dx, dy, dz], face) =>
+        volume.inRecess(x + dx, y + dy, z + dz) ? result | (1 << face) : result, 0) : 0;
+      voxels.push({ x, y, z, mask, edges, recessed });
+    }
+
+    if (volume.forEachSolid) {
+      volume.forEachSolid(add);
+      return voxels;
+    }
     for (let y = 0; y < volume.y; y++) {
       for (let z = 0; z < volume.z; z++) {
         for (let x = 0; x < volume.x; x++) {
-          if (!has(x, y, z)) continue;
-          const mask = Number(!has(x - 1, y, z)) | (!has(x + 1, y, z) << 1)
-            | (!has(x, y - 1, z) << 2) | (!has(x, y + 1, z) << 3)
-            | (!has(x, y, z - 1) << 4) | (!has(x, y, z + 1) << 5);
-          if (mask) voxels.push({ x, y, z, mask });
+          if (has(x, y, z)) add(x, y, z);
         }
       }
     }
@@ -158,15 +225,17 @@ globalThis.BlockassoShapeView = (() => {
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (!width || !height) return;
     const ctx = resizeCanvas(canvas, width, height);
+    const subdivision = volume.parts ? 2 : 1;
+    const model = renderVolume(volume);
 
     const sinYaw = Math.sin(camera.yaw), cosYaw = Math.cos(camera.yaw);
     const sinPitch = Math.sin(camera.pitch), cosPitch = Math.cos(camera.pitch);
-    const scale = camera.zoom * Math.min(width * .94 / Math.hypot(volume.x, volume.z),
-      height * .92 / Math.hypot(volume.x, volume.y, volume.z));
+    const scale = camera.zoom * Math.min(width * .94 / Math.hypot(model.x, model.z),
+      height * .92 / Math.hypot(model.x, model.y, model.z));
     const alongX = cosYaw * scale, alongZ = -sinYaw * scale;
     const downX = sinYaw * sinPitch * scale, downY = -cosPitch * scale, downZ = cosYaw * sinPitch * scale;
-    const startX = width * (.5 + camera.offsetX) - (volume.x * alongX + volume.z * alongZ) / 2;
-    const startY = height * (.5 + camera.offsetY) - (volume.x * downX + volume.y * downY + volume.z * downZ) / 2;
+    const startX = width * (.5 + camera.offsetX) - (model.x * alongX + model.z * alongZ) / 2;
+    const startY = height * (.5 + camera.offsetY) - (model.x * downX + model.y * downY + model.z * downZ) / 2;
     const corners = Array.from({ length: 8 }, (_, corner) => {
       const x = corner & 1, y = (corner >> 1) & 1, z = corner >> 2;
       return [x * alongX + z * alongZ, x * downX + y * downY + z * downZ];
@@ -176,21 +245,24 @@ globalThis.BlockassoShapeView = (() => {
     const light = document.documentElement.dataset.theme === "light";
     const base = light ? ["#5d997c", "#326a51", "#47856a"] : ["#8bc5a2", "#468066", "#629e80"];
     const selected = light ? ["#eac56c", "#ad7634", "#c89043"] : ["#f1ce7b", "#af793e", "#d4a557"];
-    const palette = [...base, ...selected];
+    const shadow = light ? ["#487761", "#274e40", "#356650"] : ["#598e76", "#2d5747", "#3b7059"];
+    const palette = [...base, ...selected, ...shadow];
     ctx.strokeStyle = light ? "#16352c50" : "#101c18a0";
-    ctx.lineWidth = Math.min(.7, scale * .14);
+    ctx.lineWidth = Math.min(.7, scale * subdivision * .14);
 
     // Voxels on the same depth diagonal cannot occlude one another, so draw them together.
-    for (const group of depthGroups(volume, facing)) {
+    for (const group of depthGroups(model, facing)) {
       const paths = [];
-      for (const { x, y, z, mask } of group) {
+      const strokes = [];
+      for (const { x, y, z, mask, edges, recessed } of group) {
         const px = startX + x * alongX + z * alongZ;
         const py = startY + x * downX + y * downY + z * downZ;
         if (px < -scale * 2 || px > width + scale * 2 || py < -scale * 2 || py > height + scale * 2) continue;
-        const highlight = (axis === "x" ? x : axis === "y" ? y : z) + 1 === layer;
+        const position = axis === "x" ? x : axis === "y" ? y : z;
+        const highlight = Math.floor(position / subdivision) + 1 === layer;
         for (const face of visible) {
           if (!(mask & (1 << face))) continue;
-          const shade = faceShades[face] + (highlight ? 3 : 0);
+          const shade = faceShades[face] + (highlight ? 3 : recessed & (1 << face) ? 6 : 0);
           const path = paths[shade] ??= new Path2D();
           const [a, b, c, d] = cubeFaces[face];
           path.moveTo(px + corners[a][0], py + corners[a][1]);
@@ -198,12 +270,24 @@ globalThis.BlockassoShapeView = (() => {
           path.lineTo(px + corners[c][0], py + corners[c][1]);
           path.lineTo(px + corners[d][0], py + corners[d][1]);
           path.closePath();
+          if (edges?.[face]) {
+            const stroke = strokes[shade] ??= new Path2D();
+            const faceCorners = cubeFaces[face];
+            for (let edge = 0; edge < 4; edge++) {
+              if (!(edges[face] & (1 << edge))) continue;
+              const [ax, ay] = corners[faceCorners[edge]];
+              const [bx, by] = corners[faceCorners[(edge + 1) % 4]];
+              stroke.moveTo(px + ax, py + ay);
+              stroke.lineTo(px + bx, py + by);
+            }
+          }
         }
       }
       paths.forEach((path, shade) => {
         ctx.fillStyle = palette[shade];
         ctx.fill(path);
-        ctx.stroke(path);
+        if (subdivision === 1) ctx.stroke(path);
+        else if (strokes[shade]) ctx.stroke(strokes[shade]);
       });
     }
   }
