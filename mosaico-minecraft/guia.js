@@ -1037,6 +1037,11 @@
   document.addEventListener("visibilitychange", tick);
   window.addEventListener("focus", tick);
   window.addEventListener("pagehide", () => { pause(); save(); });
+  document.addEventListener("blockasso:shapes", () => {
+    pause();
+    render();
+    save();
+  });
 
   const last = restoreMosaic(storageGet("actual"));
   if (last) mount(last);

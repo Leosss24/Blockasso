@@ -11,6 +11,9 @@
   <script defer src="guia.js"></script>
   <script defer src="atajos.js"></script>
   <script defer src="tema.js"></script>
+  <script defer src="geometria.js"></script>
+  <script defer src="visor-formas.js"></script>
+  <script defer src="formas.js"></script>
 </head>
 <body>
   <header class="topbar">
@@ -18,19 +21,25 @@
       <div class="brand">
         <h1><span id="brand-text">BLOCKASSO</span><canvas id="brand-art" aria-hidden="true" hidden></canvas></h1>
       </div>
+      <nav class="segmented mode-options" aria-label="Modo de Blockasso">
+        <button type="button" data-mode="mosaic" aria-pressed="true">Mosaico</button>
+        <button type="button" data-mode="shapes" aria-pressed="false">Formas</button>
+      </nav>
       <div class="file-actions">
         <button id="theme" class="button subtle theme-button" type="button" aria-label="Cambiar al modo claro" title="Cambiar al modo claro">
           <span id="theme-icon" class="theme-icon" aria-hidden="true">☀</span>
           <span id="theme-label">Claro</span>
         </button>
-        <button id="open-example" class="button subtle" type="button" hidden>Ver ejemplo</button>
-        <button id="open-file" class="button primary" type="button"><span class="folder-icon" aria-hidden="true"></span>Abrir NBT</button>
-        <input id="file" type="file" accept=".nbt" hidden>
+        <div class="file-actions" id="mosaic-files">
+          <button id="open-example" class="button subtle" type="button" hidden>Ver ejemplo</button>
+          <button id="open-file" class="button primary" type="button"><span class="folder-icon" aria-hidden="true"></span>Abrir NBT</button>
+          <input id="file" type="file" accept=".nbt" hidden>
+        </div>
       </div>
     </div>
   </header>
 
-  <main class="workspace">
+  <main class="workspace" id="mosaic-workspace">
     <section id="shortcut-bridge" class="panel shortcut-bridge" aria-labelledby="shortcut-bridge-title" hidden>
       <div>
         <h2 id="shortcut-bridge-title">Atajos de Windows</h2>
@@ -214,6 +223,112 @@
           </dl>
           <p>Para usarlos desde Minecraft, abre la guía con el lanzador de Windows.</p>
         </details>
+      </div>
+    </div>
+  </main>
+  <main class="workspace" id="shapes-workspace" hidden>
+    <div class="layout shape-layout">
+      <section class="panel artwork shape-artwork" aria-labelledby="shape-title">
+        <header class="artwork-heading">
+          <div class="artwork-name">
+            <h2 id="shape-title">Círculo</h2>
+            <p id="shape-dimensions"></p>
+          </div>
+          <div class="segmented" id="shape-view-options" role="group" aria-label="Vista de la forma" hidden>
+            <button type="button" data-shape-view="plane" aria-pressed="true">Plano</button>
+            <button type="button" data-shape-view="model" aria-pressed="false">Vista 3D</button>
+          </div>
+        </header>
+        <div class="stage shape-stage">
+          <div class="shape-plane" id="shape-plane">
+            <span class="shape-axis shape-axis-horizontal" id="shape-horizontal-axis" aria-hidden="true"></span>
+            <span class="shape-axis shape-axis-vertical" id="shape-vertical-axis" aria-hidden="true"></span>
+            <canvas id="shape-grid" role="img" aria-label="Cuadrícula de la forma"></canvas>
+          </div>
+          <div class="shape-model" id="shape-model" hidden>
+            <div class="shape-rotation" role="group" aria-label="Girar la vista 3D">
+              <button id="shape-turn-left" class="button neutral" type="button" aria-label="Girar a la izquierda" title="Girar a la izquierda">↶</button>
+              <button id="shape-turn-right" class="button neutral" type="button" aria-label="Girar a la derecha" title="Girar a la derecha">↷</button>
+            </div>
+            <canvas id="shape-isometric" role="img" aria-label="Vista isométrica de los bloques"></canvas>
+          </div>
+        </div>
+        <footer class="artwork-footer shape-footer">
+          <span id="shape-total"></span>
+          <span id="shape-plane-status"></span>
+        </footer>
+      </section>
+
+      <div class="sidebar">
+        <section class="panel shape-settings" aria-labelledby="shape-settings-title">
+          <h2 id="shape-settings-title">Forma</h2>
+          <div class="segmented shape-dimension" role="group" aria-label="Dimensiones de la forma">
+            <button type="button" data-shape-mode="2d" aria-pressed="true">2D</button>
+            <button type="button" data-shape-mode="3d" aria-pressed="false">3D</button>
+          </div>
+          <label class="shape-field" for="shape-kind">Tipo de forma
+            <select id="shape-kind"></select>
+          </label>
+          <div id="shape-2d-settings">
+            <div class="shape-field">
+              <label for="shape-radius">Radio en bloques</label>
+              <div class="shape-range">
+                <input id="shape-radius-slider" type="range" min="5" max="50" value="12" aria-label="Ajustar radio">
+                <input id="shape-radius" type="number" min="5" max="50" value="12">
+              </div>
+            </div>
+            <div class="shape-fields" id="shape-angle-settings" hidden>
+              <label for="shape-start">Inicio (°)<input id="shape-start" type="number" min="0" max="359" value="0"></label>
+              <label for="shape-sweep" id="shape-sweep-field">Apertura (°)<input id="shape-sweep" type="number" min="1" max="360" value="120"></label>
+            </div>
+            <p class="shape-note" id="shape-angle-note" hidden>0° apunta a la derecha y 90° hacia arriba.</p>
+          </div>
+          <div id="shape-3d-settings" hidden>
+            <div class="shape-fields" aria-label="Medidas en bloques">
+              <label for="shape-x">X · Ancho<input id="shape-x" type="number" min="3" max="101" value="25"></label>
+              <label for="shape-y">Y · Altura<input id="shape-y" type="number" min="3" max="101" value="25"></label>
+              <label for="shape-z">Z · Fondo<input id="shape-z" type="number" min="3" max="101" value="25"></label>
+            </div>
+            <label class="shape-field" id="shape-hole-field" for="shape-hole" hidden>Abertura del toro (%)
+              <input id="shape-hole" type="number" min="10" max="75" value="40">
+            </label>
+          </div>
+          <label class="shape-field" id="shape-fill-field" for="shape-fill">Construcción
+            <select id="shape-fill"></select>
+          </label>
+        </section>
+
+        <section class="panel shape-guide" aria-labelledby="shape-guide-title">
+          <h2 id="shape-guide-title">Guía de colocación</h2>
+          <div id="shape-layer-controls" hidden>
+            <label class="shape-field" for="shape-axis">Eje del corte
+              <select id="shape-axis">
+                <option value="y">Y · Capas horizontales</option>
+                <option value="x">X · Cortes de ancho</option>
+                <option value="z">Z · Cortes de fondo</option>
+              </select>
+            </label>
+            <div class="shape-field">
+              <label id="shape-layer-label" for="shape-layer">Capa Y</label>
+              <div class="shape-range">
+                <input id="shape-layer-slider" type="range" min="1" max="25" value="1" aria-label="Elegir capa o corte">
+                <input id="shape-layer" type="number" min="1" max="25" value="1">
+              </div>
+            </div>
+          </div>
+          <div class="segmented shape-direction" role="group" aria-label="Orientación de la guía">
+            <button type="button" data-shape-direction="row" aria-pressed="true">Por fila</button>
+            <button type="button" data-shape-direction="column" aria-pressed="false">Por columna</button>
+          </div>
+          <div class="shape-line-controls">
+            <label id="shape-line-label" for="shape-line">Fila</label>
+            <button id="shape-line-prev" class="button neutral" type="button" aria-label="Línea anterior">−</button>
+            <input id="shape-line" type="number" min="1" value="1">
+            <button id="shape-line-next" class="button neutral" type="button" aria-label="Línea siguiente">+</button>
+          </div>
+          <p class="shape-line-count" id="shape-line-count" role="status"></p>
+          <ol class="shape-runs" id="shape-runs"></ol>
+        </section>
       </div>
     </div>
   </main>

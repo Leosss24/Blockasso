@@ -44,6 +44,10 @@
   --logo-edge: #719173;
   --logo-face: #d3e2cf;
   --logo-light: #edf5e6;
+  --shape-voxel: #60977e;
+  --shape-active: #f0c979;
+  --shape-track: #354c40;
+  --shape-grid: #62776a70;
   font-family: "Segoe UI", system-ui, sans-serif;
 }
 
@@ -85,6 +89,10 @@
   --logo-edge: #718e74;
   --logo-face: #2d553b;
   --logo-light: #3a6849;
+  --shape-voxel: #589677;
+  --shape-active: #e6b24e;
+  --shape-track: #d7e5d7;
+  --shape-grid: #385e4c47;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -311,6 +319,57 @@ progress::-moz-progress-bar { background: var(--placed); }
 .shortcut-keys dd { margin: 0; color: var(--muted); white-space: nowrap; }
 .shortcut-keys kbd { display: inline-block; padding: 1px 5px 2px; border: 1px solid var(--border); border-radius: 4px; background: var(--input); color: var(--text); font: 11px Consolas, monospace; }
 
+.mode-options button { min-width: 84px; }
+.shape-stage { min-width: 0; }
+.shape-plane { position: relative; display: grid; justify-items: center; width: 100%; }
+.shape-plane canvas {
+  display: block;
+  width: min(100%, var(--plane-width), calc(var(--plane-aspect) * min(500px, 58svh)));
+  height: auto;
+  image-rendering: pixelated;
+  border: 1px solid var(--control-border);
+  background: var(--input);
+  cursor: crosshair;
+}
+.shape-axis { position: absolute; color: var(--muted); font: 11px ui-monospace, Consolas, monospace; pointer-events: none; }
+.shape-axis-horizontal { inset-block-start: -19px; }
+.shape-axis-vertical { inset-block-end: -18px; }
+.shape-model { position: relative; width: min(100%, 820px); }
+.shape-model canvas { width: 100%; height: auto; display: block; }
+.shape-rotation { position: absolute; inset: 0 0 auto auto; display: flex; gap: 6px; }
+.shape-rotation button { min-height: 34px; min-width: 34px; padding: 0; font-size: 19px; }
+.shape-footer { font-variant-numeric: tabular-nums; }
+.shape-footer span:first-child { color: var(--emphasis); font-weight: 650; }
+.shape-dimension, .shape-direction { display: flex; margin-top: 14px; }
+.shape-dimension button, .shape-direction button { flex: 1; }
+.shape-field, .shape-fields { display: grid; gap: 6px; margin-top: 13px; }
+.shape-field, .shape-fields label, .shape-line-controls label { color: var(--muted); font-size: 12px; }
+.shape-fields { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; }
+.shape-fields label { display: grid; gap: 6px; min-width: 0; }
+.shape-field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 39px;
+  padding: 6px 9px;
+  background: var(--input);
+  border: 1px solid var(--control-border);
+  border-radius: 7px;
+  color: var(--text);
+  font-size: 14px;
+}
+.shape-range { display: grid; grid-template-columns: minmax(0, 1fr) 64px; align-items: center; gap: 13px; }
+.shape-range input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--placed); }
+.shape-note { color: var(--muted); font-size: 11px; margin-top: 7px; }
+.shape-line-controls { display: grid; grid-template-columns: minmax(0, 1fr) 36px 62px 36px; align-items: center; gap: 6px; margin-top: 13px; }
+.shape-line-controls button { padding: 0; min-height: 39px; }
+.shape-line-count { color: var(--emphasis); font-size: 13px; font-weight: 650; margin-top: 13px; }
+.shape-runs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr)); gap: 5px; list-style: none; padding: 0; margin: 8px 0 0; }
+.shape-runs li {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 6px; padding: 6px 8px;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--input); font-size: 12px; font-variant-numeric: tabular-nums;
+}
+.shape-runs span { color: var(--muted); }
+
 @media (max-width: 940px) {
   .topbar-inner, .workspace { width: calc(100% - 40px); }
   .layout { gap: 15px; }
@@ -327,6 +386,13 @@ progress::-moz-progress-bar { background: var(--placed); }
   .topbar-inner { min-height: 68px; }
   .brand canvas { width: 146px; height: 20px; }
   .artwork-heading, .artwork-footer { padding-inline: 16px; }
+  .shape-stage { padding-block: 36px; }
+}
+
+@media (max-width: 700px) {
+  .topbar-inner { flex-wrap: wrap; gap: 8px 12px; padding-block: 10px; }
+  .mode-options { flex-basis: 100%; order: 3; }
+  .mode-options button { flex: 1; }
 }
 
 @media (max-width: 420px) {
@@ -350,19 +416,25 @@ progress::-moz-progress-bar { background: var(--placed); }
       <div class="brand">
         <h1><span id="brand-text">BLOCKASSO</span><canvas id="brand-art" aria-hidden="true" hidden></canvas></h1>
       </div>
+      <nav class="segmented mode-options" aria-label="Modo de Blockasso">
+        <button type="button" data-mode="mosaic" aria-pressed="true">Mosaico</button>
+        <button type="button" data-mode="shapes" aria-pressed="false">Formas</button>
+      </nav>
       <div class="file-actions">
         <button id="theme" class="button subtle theme-button" type="button" aria-label="Cambiar al modo claro" title="Cambiar al modo claro">
           <span id="theme-icon" class="theme-icon" aria-hidden="true">☀</span>
           <span id="theme-label">Claro</span>
         </button>
-        <button id="open-example" class="button subtle" type="button" hidden>Ver ejemplo</button>
-        <button id="open-file" class="button primary" type="button"><span class="folder-icon" aria-hidden="true"></span>Abrir NBT</button>
-        <input id="file" type="file" accept=".nbt" hidden>
+        <div class="file-actions" id="mosaic-files">
+          <button id="open-example" class="button subtle" type="button" hidden>Ver ejemplo</button>
+          <button id="open-file" class="button primary" type="button"><span class="folder-icon" aria-hidden="true"></span>Abrir NBT</button>
+          <input id="file" type="file" accept=".nbt" hidden>
+        </div>
       </div>
     </div>
   </header>
 
-  <main class="workspace">
+  <main class="workspace" id="mosaic-workspace">
     <section id="shortcut-bridge" class="panel shortcut-bridge" aria-labelledby="shortcut-bridge-title" hidden>
       <div>
         <h2 id="shortcut-bridge-title">Atajos de Windows</h2>
@@ -546,6 +618,112 @@ progress::-moz-progress-bar { background: var(--placed); }
           </dl>
           <p>Para usarlos desde Minecraft, abre la guía con el lanzador de Windows.</p>
         </details>
+      </div>
+    </div>
+  </main>
+  <main class="workspace" id="shapes-workspace" hidden>
+    <div class="layout shape-layout">
+      <section class="panel artwork shape-artwork" aria-labelledby="shape-title">
+        <header class="artwork-heading">
+          <div class="artwork-name">
+            <h2 id="shape-title">Círculo</h2>
+            <p id="shape-dimensions"></p>
+          </div>
+          <div class="segmented" id="shape-view-options" role="group" aria-label="Vista de la forma" hidden>
+            <button type="button" data-shape-view="plane" aria-pressed="true">Plano</button>
+            <button type="button" data-shape-view="model" aria-pressed="false">Vista 3D</button>
+          </div>
+        </header>
+        <div class="stage shape-stage">
+          <div class="shape-plane" id="shape-plane">
+            <span class="shape-axis shape-axis-horizontal" id="shape-horizontal-axis" aria-hidden="true"></span>
+            <span class="shape-axis shape-axis-vertical" id="shape-vertical-axis" aria-hidden="true"></span>
+            <canvas id="shape-grid" role="img" aria-label="Cuadrícula de la forma"></canvas>
+          </div>
+          <div class="shape-model" id="shape-model" hidden>
+            <div class="shape-rotation" role="group" aria-label="Girar la vista 3D">
+              <button id="shape-turn-left" class="button neutral" type="button" aria-label="Girar a la izquierda" title="Girar a la izquierda">↶</button>
+              <button id="shape-turn-right" class="button neutral" type="button" aria-label="Girar a la derecha" title="Girar a la derecha">↷</button>
+            </div>
+            <canvas id="shape-isometric" role="img" aria-label="Vista isométrica de los bloques"></canvas>
+          </div>
+        </div>
+        <footer class="artwork-footer shape-footer">
+          <span id="shape-total"></span>
+          <span id="shape-plane-status"></span>
+        </footer>
+      </section>
+
+      <div class="sidebar">
+        <section class="panel shape-settings" aria-labelledby="shape-settings-title">
+          <h2 id="shape-settings-title">Forma</h2>
+          <div class="segmented shape-dimension" role="group" aria-label="Dimensiones de la forma">
+            <button type="button" data-shape-mode="2d" aria-pressed="true">2D</button>
+            <button type="button" data-shape-mode="3d" aria-pressed="false">3D</button>
+          </div>
+          <label class="shape-field" for="shape-kind">Tipo de forma
+            <select id="shape-kind"></select>
+          </label>
+          <div id="shape-2d-settings">
+            <div class="shape-field">
+              <label for="shape-radius">Radio en bloques</label>
+              <div class="shape-range">
+                <input id="shape-radius-slider" type="range" min="5" max="50" value="12" aria-label="Ajustar radio">
+                <input id="shape-radius" type="number" min="5" max="50" value="12">
+              </div>
+            </div>
+            <div class="shape-fields" id="shape-angle-settings" hidden>
+              <label for="shape-start">Inicio (°)<input id="shape-start" type="number" min="0" max="359" value="0"></label>
+              <label for="shape-sweep" id="shape-sweep-field">Apertura (°)<input id="shape-sweep" type="number" min="1" max="360" value="120"></label>
+            </div>
+            <p class="shape-note" id="shape-angle-note" hidden>0° apunta a la derecha y 90° hacia arriba.</p>
+          </div>
+          <div id="shape-3d-settings" hidden>
+            <div class="shape-fields" aria-label="Medidas en bloques">
+              <label for="shape-x">X · Ancho<input id="shape-x" type="number" min="3" max="101" value="25"></label>
+              <label for="shape-y">Y · Altura<input id="shape-y" type="number" min="3" max="101" value="25"></label>
+              <label for="shape-z">Z · Fondo<input id="shape-z" type="number" min="3" max="101" value="25"></label>
+            </div>
+            <label class="shape-field" id="shape-hole-field" for="shape-hole" hidden>Abertura del toro (%)
+              <input id="shape-hole" type="number" min="10" max="75" value="40">
+            </label>
+          </div>
+          <label class="shape-field" id="shape-fill-field" for="shape-fill">Construcción
+            <select id="shape-fill"></select>
+          </label>
+        </section>
+
+        <section class="panel shape-guide" aria-labelledby="shape-guide-title">
+          <h2 id="shape-guide-title">Guía de colocación</h2>
+          <div id="shape-layer-controls" hidden>
+            <label class="shape-field" for="shape-axis">Eje del corte
+              <select id="shape-axis">
+                <option value="y">Y · Capas horizontales</option>
+                <option value="x">X · Cortes de ancho</option>
+                <option value="z">Z · Cortes de fondo</option>
+              </select>
+            </label>
+            <div class="shape-field">
+              <label id="shape-layer-label" for="shape-layer">Capa Y</label>
+              <div class="shape-range">
+                <input id="shape-layer-slider" type="range" min="1" max="25" value="1" aria-label="Elegir capa o corte">
+                <input id="shape-layer" type="number" min="1" max="25" value="1">
+              </div>
+            </div>
+          </div>
+          <div class="segmented shape-direction" role="group" aria-label="Orientación de la guía">
+            <button type="button" data-shape-direction="row" aria-pressed="true">Por fila</button>
+            <button type="button" data-shape-direction="column" aria-pressed="false">Por columna</button>
+          </div>
+          <div class="shape-line-controls">
+            <label id="shape-line-label" for="shape-line">Fila</label>
+            <button id="shape-line-prev" class="button neutral" type="button" aria-label="Línea anterior">−</button>
+            <input id="shape-line" type="number" min="1" value="1">
+            <button id="shape-line-next" class="button neutral" type="button" aria-label="Línea siguiente">+</button>
+          </div>
+          <p class="shape-line-count" id="shape-line-count" role="status"></p>
+          <ol class="shape-runs" id="shape-runs"></ol>
+        </section>
       </div>
     </div>
   </main>
@@ -1862,6 +2040,11 @@ window.MosaicNBT = (() => {
   document.addEventListener("visibilitychange", tick);
   window.addEventListener("focus", tick);
   window.addEventListener("pagehide", () => { pause(); save(); });
+  document.addEventListener("blockasso:shapes", () => {
+    pause();
+    render();
+    save();
+  });
 
   const last = restoreMosaic(storageGet("actual"));
   if (last) mount(last);
@@ -1887,7 +2070,7 @@ window.MosaicNBT = (() => {
   let bridge;
 
   function perform(action) {
-    if (actions.has(action)) document.getElementById(action).click();
+    if (!document.getElementById("mosaic-workspace").hidden && actions.has(action)) document.getElementById(action).click();
   }
 
   document.addEventListener("keydown", event => {
@@ -2010,6 +2193,498 @@ window.MosaicNBT = (() => {
     try { localStorage.setItem(preference, theme); }
     catch { /* Keep the active theme for this page. */ }
   });
+})();
+</script>
+  <script>
+"use strict";
+
+globalThis.BlockassoGeometry = (() => {
+  const steps2D = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  const steps3D = [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]];
+  const modulo = (value, limit) => ((value % limit) + limit) % limit;
+
+  function flatShape({ type, radius, start, sweep, filled }) {
+    const disk = (x, y) => x * x + y * y <= radius * radius;
+    const heading = (x, y) => modulo(Math.atan2(-y, x) * 180 / Math.PI, 360);
+    const insideAngle = (x, y, angle) => modulo(heading(x, y) - start, 360) <= angle + 1e-8;
+    const half = (x, y) => disk(x, y) && ((!x && !y) || insideAngle(x, y, 180));
+    const inside = type === "semicircle" ? half : disk;
+    const points = [];
+    let nearest;
+    let distance = Infinity;
+
+    for (let y = -radius; y <= radius; y++) {
+      for (let x = -radius; x <= radius; x++) {
+        if (!inside(x, y)) continue;
+        const boundary = steps2D.some(([dx, dy]) => !inside(x + dx, y + dy));
+        if (type === "arc") {
+          if (!boundary) continue;
+          const error = Math.abs(modulo(heading(x, y) - start - sweep / 2 + 180, 360) - 180);
+          if (error < distance) { distance = error; nearest = [x, y]; }
+          if (sweep < 360 && !insideAngle(x, y, sweep)) continue;
+        } else if (!filled && !boundary) continue;
+        points.push([x, y]);
+      }
+    }
+
+    if (!points.length) points.push(nearest);
+    const xs = points.map(([x]) => x);
+    const ys = points.map(([, y]) => y);
+    const left = Math.min(...xs), top = Math.min(...ys);
+    const width = Math.max(...xs) - left + 1, height = Math.max(...ys) - top + 1;
+    const data = new Uint8Array(width * height);
+    for (const [x, y] of points) data[(y - top) * width + x - left] = 1;
+    return { width, height, data, count: points.length, columnAxis: "X", rowAxis: "Z" };
+  }
+
+  function profile(length) {
+    // Keep an exact middle on odd sizes and a two-block middle on even sizes.
+    const center = (length - 1) / 2;
+    const inset = length % 2 ? 0 : .5;
+    return Float64Array.from({ length }, (_, i) => Math.max(0, Math.abs(i - center) - inset) / (center - inset));
+  }
+
+  function volumeShape({ type, x: width, y: height, z: depth, hole, filled }) {
+    const xAxis = profile(width), yAxis = profile(height), zAxis = profile(depth);
+    const radius = new Float64Array(width * depth);
+    const major = (1 + hole / 100) / 2, minor = 1 - major;
+    let nearestRing = minor;
+    for (let z = 0; z < depth; z++) {
+      for (let x = 0; x < width; x++) {
+        const distance = Math.hypot(xAxis[x], zAxis[z]);
+        radius[z * width + x] = distance;
+        nearestRing = Math.min(nearestRing, Math.abs(distance - major));
+      }
+    }
+
+    const offset = (x, y, z) => (y * depth + z) * width + x;
+    const valid = (x, y, z) => x >= 0 && x < width && y >= 0 && y < height && z >= 0 && z < depth;
+    const solid = new Uint8Array(width * height * depth);
+    let count = 0;
+    for (let y = 0; y < height; y++) {
+      const elevation = y / (height - 1);
+      for (let z = 0; z < depth; z++) {
+        for (let x = 0; x < width; x++) {
+          const r = radius[z * width + x];
+          let inside;
+          switch (type) {
+            case "sphere": inside = r * r + yAxis[y] ** 2 <= 1 + 1e-9; break;
+            case "dome": inside = r * r + elevation ** 2 <= 1 + 1e-9; break;
+            case "cone": inside = r <= 1 - elevation + 1e-9; break;
+            case "pyramid": inside = Math.max(xAxis[x], zAxis[z]) <= 1 - elevation + 1e-9; break;
+            case "torus": {
+              const distance = Math.abs(r - major);
+              const span = minor - nearestRing;
+              const ring = span > 1e-9 ? Math.max(0, distance - nearestRing) / span : 0;
+              inside = distance <= minor + 1e-9 && ring * ring + yAxis[y] ** 2 <= 1 + 1e-9;
+              break;
+            }
+            default: inside = r <= 1 + 1e-9;
+          }
+          if (inside) { solid[offset(x, y, z)] = 1; count++; }
+        }
+      }
+    }
+
+    let data = solid;
+    if (!filled) {
+      data = new Uint8Array(solid.length);
+      count = 0;
+      const openBase = ["dome", "cone", "pyramid", "cylinder"].includes(type);
+      for (let y = 0; y < height; y++) {
+        for (let z = 0; z < depth; z++) {
+          for (let x = 0; x < width; x++) {
+            const index = offset(x, y, z);
+            if (!solid[index]) continue;
+            const exposed = steps3D.some(([dx, dy, dz]) => {
+              const nextY = y + dy;
+              if ((nextY < 0 && openBase) || (nextY >= height && type === "cylinder")) return false;
+              return !valid(x + dx, nextY, z + dz) || !solid[offset(x + dx, nextY, z + dz)];
+            });
+            if (exposed) { data[index] = 1; count++; }
+          }
+        }
+      }
+    }
+    return { x: width, y: height, z: depth, data, count, has: (x, y, z) => valid(x, y, z) && Boolean(data[offset(x, y, z)]) };
+  }
+
+  function slice(volume, axis, layer) {
+    const width = axis === "x" ? volume.z : volume.x;
+    const height = axis === "y" ? volume.z : volume.y;
+    const data = new Uint8Array(width * height);
+    let count = 0;
+    for (let row = 0; row < height; row++) {
+      for (let col = 0; col < width; col++) {
+        const y = height - 1 - row;
+        const occupied = axis === "y" ? volume.has(col, layer - 1, row)
+          : axis === "x" ? volume.has(layer - 1, y, col) : volume.has(col, y, layer - 1);
+        if (occupied) { data[row * width + col] = 1; count++; }
+      }
+    }
+    return { width, height, data, count, columnAxis: axis === "x" ? "Z" : "X", rowAxis: axis === "y" ? "Z" : "Y" };
+  }
+
+  function lineRuns(plane, direction, line) {
+    const row = direction === "row";
+    const reversed = plane.rowAxis === "Y";
+    const length = row ? plane.width : plane.height;
+    const screenLine = row && reversed ? plane.height - line : line - 1;
+    const ranges = [];
+    let count = 0;
+    let first = 0;
+    for (let position = 1; position <= length + 1; position++) {
+      const x = row ? position - 1 : screenLine;
+      const y = row ? screenLine : reversed ? plane.height - position : position - 1;
+      if (position <= length && plane.data[y * plane.width + x]) {
+        if (!first) first = position;
+        count++;
+      } else if (first) {
+        ranges.push([first, position - 1]);
+        first = 0;
+      }
+    }
+    return { ranges, count, axis: row ? plane.columnAxis : plane.rowAxis };
+  }
+
+  return { flatShape, volumeShape, slice, lineRuns };
+})();
+</script>
+  <script>
+"use strict";
+
+globalThis.BlockassoShapeView = (() => {
+  function grid(canvas, plane, direction, line) {
+    const root = getComputedStyle(document.documentElement);
+    const { width, height, data, rowAxis } = plane;
+    const unit = 20;
+    canvas.width = width * unit;
+    canvas.height = height * unit;
+    canvas.style.setProperty("--plane-aspect", width / height);
+    canvas.style.setProperty("--plane-width", `${Math.max(120, width * 27)}px`);
+    const ctx = canvas.getContext("2d");
+    const row = direction === "row";
+    const selected = row && rowAxis === "Y" ? height - line : line - 1;
+    const block = root.getPropertyValue("--shape-voxel");
+    const active = root.getPropertyValue("--shape-active");
+    ctx.fillStyle = root.getPropertyValue("--shape-track");
+    ctx.fillRect(row ? 0 : selected * unit, row ? selected * unit : 0,
+      row ? width * unit : unit, row ? unit : height * unit);
+
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        if (!data[y * width + x]) continue;
+        ctx.fillStyle = (row ? y : x) === selected ? active : block;
+        ctx.fillRect(x * unit, y * unit, unit, unit);
+      }
+    }
+
+    ctx.strokeStyle = root.getPropertyValue("--shape-grid");
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 0; x < width; x++) {
+      ctx.moveTo(x * unit + .5, 0);
+      ctx.lineTo(x * unit + .5, canvas.height);
+    }
+    for (let y = 0; y < height; y++) {
+      ctx.moveTo(0, y * unit + .5);
+      ctx.lineTo(canvas.width, y * unit + .5);
+    }
+    ctx.stroke();
+  }
+
+  const views = [
+    { turn: (x, z) => [x, z], right: [1, 0], front: [0, 1] },
+    { turn: (x, z, v) => [z, v.x - 1 - x], right: [0, 1], front: [-1, 0] },
+    { turn: (x, z, v) => [v.x - 1 - x, v.z - 1 - z], right: [-1, 0], front: [0, -1] },
+    { turn: (x, z, v) => [v.z - 1 - z, x], right: [0, -1], front: [1, 0] },
+  ];
+
+  function isometric(canvas, volume, rotation, axis, layer) {
+    canvas.width = 960;
+    canvas.height = 670;
+    const ctx = canvas.getContext("2d");
+    const view = views[rotation];
+    const width = rotation % 2 ? volume.z : volume.x;
+    const depth = rotation % 2 ? volume.x : volume.z;
+    const scale = Math.min(880 / (width + depth), 570 / ((width + depth) * .5 + volume.y));
+    const startX = (960 - (width - depth) * scale) / 2;
+    const startY = (670 + (volume.y - (width + depth) * .5) * scale) / 2;
+    const project = ([x, y, z]) => [startX + (x - z) * scale, startY + ((x + z) * .5 - y) * scale];
+    const light = document.documentElement.dataset.theme === "light";
+    const base = light ? ["#5d997c", "#326a51", "#47856a"] : ["#8bc5a2", "#468066", "#629e80"];
+    const selected = light ? ["#eac56c", "#ad7634", "#c89043"] : ["#f1ce7b", "#af793e", "#d4a557"];
+    ctx.strokeStyle = light ? "#16352c50" : "#101c18a0";
+    ctx.lineWidth = Math.min(.7, scale * .14);
+
+    function face(points, color) {
+      ctx.beginPath();
+      ctx.moveTo(...project(points[0]));
+      for (let i = 1; i < points.length; i++) ctx.lineTo(...project(points[i]));
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    const buckets = Array.from({ length: width + depth + volume.y }, () => []);
+    for (let y = 0; y < volume.y; y++) {
+      for (let z = 0; z < volume.z; z++) {
+        for (let x = 0; x < volume.x; x++) {
+          if (!volume.has(x, y, z)) continue;
+          const top = !volume.has(x, y + 1, z);
+          const right = !volume.has(x + view.right[0], y, z + view.right[1]);
+          const front = !volume.has(x + view.front[0], y, z + view.front[1]);
+          if (!top && !right && !front) continue;
+          const [u, v] = view.turn(x, z, volume);
+          const accent = (axis === "x" ? x : axis === "y" ? y : z) + 1 === layer;
+          buckets[u + y + v].push({ u, y, v, top, right, front, accent });
+        }
+      }
+    }
+    for (const group of buckets) {
+      for (const { u: x, y, v: z, top, right, front, accent } of group) {
+        const colors = accent ? selected : base;
+        if (right) face([[x + 1, y + 1, z], [x + 1, y, z], [x + 1, y, z + 1], [x + 1, y + 1, z + 1]], colors[1]);
+        if (front) face([[x, y + 1, z + 1], [x + 1, y + 1, z + 1], [x + 1, y, z + 1], [x, y, z + 1]], colors[2]);
+        if (top) face([[x, y + 1, z], [x + 1, y + 1, z], [x + 1, y + 1, z + 1], [x, y + 1, z + 1]], colors[0]);
+      }
+    }
+  }
+
+  return { grid, isometric };
+})();
+</script>
+  <script>
+"use strict";
+
+(() => {
+  const { flatShape, volumeShape, slice, lineRuns } = BlockassoGeometry;
+  const { grid, isometric } = BlockassoShapeView;
+  const $ = id => document.getElementById(id);
+  const number = new Intl.NumberFormat("es-ES");
+  const names = {
+    "2d": { circle: "Círculo", semicircle: "Semicírculo", arc: "Arco" },
+    "3d": { sphere: "Esfera", dome: "Domo", torus: "Toro", cone: "Cono", cylinder: "Cilindro", pyramid: "Pirámide" },
+  };
+  const settings = {
+    "2d": { type: "circle", radius: 12, start: 0, sweep: 120, filled: false },
+    "3d": { type: "sphere", x: 25, y: 25, z: 25, hole: 40, filled: false },
+  };
+  const mosaicPage = $("mosaic-workspace");
+  const shapesPage = $("shapes-workspace");
+  const modeButtons = [...document.querySelectorAll("[data-mode]")];
+  const dimensionButtons = [...document.querySelectorAll("[data-shape-mode]")];
+  const viewButtons = [...document.querySelectorAll("[data-shape-view]")];
+  const directionButtons = [...document.querySelectorAll("[data-shape-direction]")];
+  let dimension = "2d";
+  let view = "plane";
+  let direction = "row";
+  let axis = "y";
+  let layer = 1;
+  let line = 1;
+  let turn = 0;
+  let geometry;
+  let plane;
+  let frame;
+
+  const is3D = () => dimension === "3d";
+  const lineLimit = () => direction === "row" ? plane.height : plane.width;
+  const bounded = (input, fallback) => {
+    const value = Number.isFinite(input.valueAsNumber) ? Math.round(input.valueAsNumber) : fallback;
+    return Math.max(Number(input.min), Math.min(Number(input.max), value));
+  };
+  const blockCount = count => `${number.format(count)} ${count === 1 ? "bloque" : "bloques"}`;
+
+  function choose(buttons, key, value) {
+    for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset[key] === value));
+  }
+
+  function geometryOptions() {
+    const selected = settings[dimension];
+    $("shape-2d-settings").hidden = is3D();
+    $("shape-3d-settings").hidden = !is3D();
+    $("shape-hole-field").hidden = selected.type !== "torus";
+    $("shape-angle-settings").hidden = selected.type !== "arc" && selected.type !== "semicircle";
+    $("shape-angle-note").hidden = $("shape-angle-settings").hidden;
+    $("shape-sweep-field").hidden = selected.type !== "arc";
+    $("shape-fill-field").hidden = selected.type === "arc";
+    $("shape-kind").value = selected.type;
+    $("shape-fill").value = String(selected.filled);
+  }
+
+  function paintGuide() {
+    const isRow = direction === "row";
+    const lineAxis = isRow ? plane.rowAxis : plane.columnAxis;
+    $("shape-line-label").textContent = `${isRow ? "Fila" : "Columna"} · ${lineAxis}`;
+    $("shape-line").max = lineLimit();
+    $("shape-line").value = line;
+    $("shape-line-prev").disabled = line <= 1;
+    $("shape-line-next").disabled = line >= lineLimit();
+    choose(directionButtons, "shapeDirection", direction);
+    const result = lineRuns(plane, direction, line);
+    $("shape-line-count").textContent = `${blockCount(result.count)} en esta línea`;
+    $("shape-runs").replaceChildren(...result.ranges.map(([first, last]) => {
+      const item = document.createElement("li");
+      const range = document.createElement("strong");
+      const count = document.createElement("span");
+      range.textContent = `${result.axis} ${first === last ? first : `${first}–${last}`}`;
+      count.textContent = blockCount(last - first + 1);
+      item.append(range, count);
+      return item;
+    }));
+    $("shape-runs").hidden = result.ranges.length === 0;
+  }
+
+  function render() {
+    if (shapesPage.hidden || !geometry) return;
+    const model = is3D() && view === "model";
+    const selected = settings[dimension];
+    $("shape-title").textContent = names[dimension][selected.type];
+    $("shape-dimensions").textContent = is3D()
+      ? `X ${geometry.x} × Y ${geometry.y} × Z ${geometry.z}`
+      : `${geometry.width} columnas × ${geometry.height} filas`;
+    $("shape-total").textContent = `${blockCount(geometry.count)} en total`;
+    $("shape-plane-status").textContent = is3D()
+      ? `${axis.toUpperCase()} ${layer} de ${geometry[axis]} · ${blockCount(plane.count)} en el plano`
+      : `${direction === "row" ? "Fila" : "Columna"} ${line}`;
+    $("shape-view-options").hidden = !is3D();
+    $("shape-layer-controls").hidden = !is3D();
+    $("shape-plane").hidden = model;
+    $("shape-model").hidden = !model;
+    choose(viewButtons, "shapeView", view);
+
+    if (is3D()) {
+      $("shape-layer-label").textContent = `${axis === "y" ? "Capa" : "Corte"} ${axis.toUpperCase()}`;
+      for (const id of ["shape-layer", "shape-layer-slider"]) {
+        $(id).max = geometry[axis];
+        $(id).value = layer;
+      }
+    }
+
+    if (model) isometric($("shape-isometric"), geometry, turn, axis, layer);
+    else {
+      $("shape-horizontal-axis").textContent = `${plane.columnAxis} →`;
+      $("shape-vertical-axis").textContent = `${plane.rowAxis === "Y" ? "↑" : "↓"} ${plane.rowAxis}`;
+      grid($("shape-grid"), plane, direction, line);
+    }
+    paintGuide();
+  }
+
+  function updatePlane(centerLine = false) {
+    if (is3D()) {
+      layer = Math.min(layer, geometry[axis]);
+      plane = slice(geometry, axis, layer);
+    } else plane = geometry;
+    line = centerLine ? Math.ceil(lineLimit() / 2) : Math.min(line, lineLimit());
+    render();
+  }
+
+  function rebuild(centerLine = false) {
+    geometry = is3D() ? volumeShape(settings[dimension]) : flatShape(settings[dimension]);
+    updatePlane(centerLine);
+  }
+
+  function setDimension(next) {
+    dimension = next;
+    view = is3D() ? "model" : "plane";
+    layer = 1;
+    choose(dimensionButtons, "shapeMode", dimension);
+    $("shape-kind").replaceChildren(...Object.entries(names[dimension]).map(([value, name]) => new Option(name, value)));
+    $("shape-fill").replaceChildren(new Option(is3D() ? "Hueca" : "Contorno", "false"),
+      new Option(is3D() ? "Maciza" : "Relleno", "true"));
+    geometryOptions();
+    rebuild(true);
+  }
+
+  for (const button of modeButtons) button.addEventListener("click", () => {
+    const shapes = button.dataset.mode === "shapes";
+    if (shapes === !shapesPage.hidden) return;
+    choose(modeButtons, "mode", button.dataset.mode);
+    mosaicPage.hidden = shapes;
+    $("mosaic-files").hidden = shapes;
+    shapesPage.hidden = !shapes;
+    if (!shapes) return;
+    document.dispatchEvent(new Event("blockasso:shapes"));
+    if (geometry) render();
+    else setDimension(dimension);
+  });
+
+  for (const button of dimensionButtons) button.addEventListener("click", () => {
+    if (dimension !== button.dataset.shapeMode) setDimension(button.dataset.shapeMode);
+  });
+  for (const button of viewButtons) button.addEventListener("click", () => {
+    view = button.dataset.shapeView;
+    render();
+  });
+  for (const button of directionButtons) button.addEventListener("click", () => {
+    if (direction === button.dataset.shapeDirection) return;
+    direction = button.dataset.shapeDirection;
+    line = Math.ceil(lineLimit() / 2);
+    view = "plane";
+    render();
+  });
+
+  $("shape-kind").addEventListener("change", event => {
+    settings[dimension].type = event.target.value;
+    geometryOptions();
+    rebuild(true);
+  });
+  $("shape-fill").addEventListener("change", event => {
+    settings[dimension].filled = event.target.value === "true";
+    rebuild();
+  });
+  for (const key of ["start", "sweep", "x", "y", "z", "hole"]) {
+    $(`shape-${key}`).addEventListener("change", event => {
+      const input = event.target;
+      settings[dimension][key] = bounded(input, settings[dimension][key]);
+      input.value = settings[dimension][key];
+      rebuild();
+    });
+  }
+
+  function setRadius(input) {
+    const config = settings["2d"];
+    config.radius = bounded(input, config.radius);
+    $("shape-radius").value = $("shape-radius-slider").value = config.radius;
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => { if (!is3D()) rebuild(); });
+  }
+  $("shape-radius").addEventListener("change", event => setRadius(event.target));
+  $("shape-radius-slider").addEventListener("input", event => setRadius(event.target));
+
+  function setLayer(input) {
+    layer = bounded(input, layer);
+    view = "plane";
+    updatePlane();
+  }
+  $("shape-layer").addEventListener("change", event => setLayer(event.target));
+  $("shape-layer-slider").addEventListener("input", event => setLayer(event.target));
+  $("shape-axis").addEventListener("change", event => {
+    axis = event.target.value;
+    layer = 1;
+    view = "plane";
+    updatePlane(true);
+  });
+
+  function setLine(value) {
+    line = Math.max(1, Math.min(lineLimit(), value));
+    view = "plane";
+    render();
+  }
+  $("shape-line").addEventListener("change", event => setLine(bounded(event.target, line)));
+  $("shape-line-prev").addEventListener("click", () => setLine(line - 1));
+  $("shape-line-next").addEventListener("click", () => setLine(line + 1));
+  $("shape-grid").addEventListener("click", event => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const row = direction === "row";
+    const position = row ? (event.clientY - rect.top) / rect.height : (event.clientX - rect.left) / rect.width;
+    const index = Math.floor(position * lineLimit());
+    setLine(row && plane.rowAxis === "Y" ? plane.height - index : index + 1);
+  });
+  $("shape-turn-left").addEventListener("click", () => { turn = (turn + 3) % 4; render(); });
+  $("shape-turn-right").addEventListener("click", () => { turn = (turn + 1) % 4; render(); });
+  $("theme").addEventListener("click", render);
 })();
 </script>
 </body>

@@ -1,0 +1,153 @@
+"use strict";
+
+globalThis.BlockassoGeometry = (() => {
+  const steps2D = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  const steps3D = [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]];
+  const modulo = (value, limit) => ((value % limit) + limit) % limit;
+
+  function flatShape({ type, radius, start, sweep, filled }) {
+    const disk = (x, y) => x * x + y * y <= radius * radius;
+    const heading = (x, y) => modulo(Math.atan2(-y, x) * 180 / Math.PI, 360);
+    const insideAngle = (x, y, angle) => modulo(heading(x, y) - start, 360) <= angle + 1e-8;
+    const half = (x, y) => disk(x, y) && ((!x && !y) || insideAngle(x, y, 180));
+    const inside = type === "semicircle" ? half : disk;
+    const points = [];
+    let nearest;
+    let distance = Infinity;
+
+    for (let y = -radius; y <= radius; y++) {
+      for (let x = -radius; x <= radius; x++) {
+        if (!inside(x, y)) continue;
+        const boundary = steps2D.some(([dx, dy]) => !inside(x + dx, y + dy));
+        if (type === "arc") {
+          if (!boundary) continue;
+          const error = Math.abs(modulo(heading(x, y) - start - sweep / 2 + 180, 360) - 180);
+          if (error < distance) { distance = error; nearest = [x, y]; }
+          if (sweep < 360 && !insideAngle(x, y, sweep)) continue;
+        } else if (!filled && !boundary) continue;
+        points.push([x, y]);
+      }
+    }
+
+    if (!points.length) points.push(nearest);
+    const xs = points.map(([x]) => x);
+    const ys = points.map(([, y]) => y);
+    const left = Math.min(...xs), top = Math.min(...ys);
+    const width = Math.max(...xs) - left + 1, height = Math.max(...ys) - top + 1;
+    const data = new Uint8Array(width * height);
+    for (const [x, y] of points) data[(y - top) * width + x - left] = 1;
+    return { width, height, data, count: points.length, columnAxis: "X", rowAxis: "Z" };
+  }
+
+  function profile(length) {
+    // Keep an exact middle on odd sizes and a two-block middle on even sizes.
+    const center = (length - 1) / 2;
+    const inset = length % 2 ? 0 : .5;
+    return Float64Array.from({ length }, (_, i) => Math.max(0, Math.abs(i - center) - inset) / (center - inset));
+  }
+
+  function volumeShape({ type, x: width, y: height, z: depth, hole, filled }) {
+    const xAxis = profile(width), yAxis = profile(height), zAxis = profile(depth);
+    const radius = new Float64Array(width * depth);
+    const major = (1 + hole / 100) / 2, minor = 1 - major;
+    let nearestRing = minor;
+    for (let z = 0; z < depth; z++) {
+      for (let x = 0; x < width; x++) {
+        const distance = Math.hypot(xAxis[x], zAxis[z]);
+        radius[z * width + x] = distance;
+        nearestRing = Math.min(nearestRing, Math.abs(distance - major));
+      }
+    }
+
+    const offset = (x, y, z) => (y * depth + z) * width + x;
+    const valid = (x, y, z) => x >= 0 && x < width && y >= 0 && y < height && z >= 0 && z < depth;
+    const solid = new Uint8Array(width * height * depth);
+    let count = 0;
+    for (let y = 0; y < height; y++) {
+      const elevation = y / (height - 1);
+      for (let z = 0; z < depth; z++) {
+        for (let x = 0; x < width; x++) {
+          const r = radius[z * width + x];
+          let inside;
+          switch (type) {
+            case "sphere": inside = r * r + yAxis[y] ** 2 <= 1 + 1e-9; break;
+            case "dome": inside = r * r + elevation ** 2 <= 1 + 1e-9; break;
+            case "cone": inside = r <= 1 - elevation + 1e-9; break;
+            case "pyramid": inside = Math.max(xAxis[x], zAxis[z]) <= 1 - elevation + 1e-9; break;
+            case "torus": {
+              const distance = Math.abs(r - major);
+              const span = minor - nearestRing;
+              const ring = span > 1e-9 ? Math.max(0, distance - nearestRing) / span : 0;
+              inside = distance <= minor + 1e-9 && ring * ring + yAxis[y] ** 2 <= 1 + 1e-9;
+              break;
+            }
+            default: inside = r <= 1 + 1e-9;
+          }
+          if (inside) { solid[offset(x, y, z)] = 1; count++; }
+        }
+      }
+    }
+
+    let data = solid;
+    if (!filled) {
+      data = new Uint8Array(solid.length);
+      count = 0;
+      const openBase = ["dome", "cone", "pyramid", "cylinder"].includes(type);
+      for (let y = 0; y < height; y++) {
+        for (let z = 0; z < depth; z++) {
+          for (let x = 0; x < width; x++) {
+            const index = offset(x, y, z);
+            if (!solid[index]) continue;
+            const exposed = steps3D.some(([dx, dy, dz]) => {
+              const nextY = y + dy;
+              if ((nextY < 0 && openBase) || (nextY >= height && type === "cylinder")) return false;
+              return !valid(x + dx, nextY, z + dz) || !solid[offset(x + dx, nextY, z + dz)];
+            });
+            if (exposed) { data[index] = 1; count++; }
+          }
+        }
+      }
+    }
+    return { x: width, y: height, z: depth, data, count, has: (x, y, z) => valid(x, y, z) && Boolean(data[offset(x, y, z)]) };
+  }
+
+  function slice(volume, axis, layer) {
+    const width = axis === "x" ? volume.z : volume.x;
+    const height = axis === "y" ? volume.z : volume.y;
+    const data = new Uint8Array(width * height);
+    let count = 0;
+    for (let row = 0; row < height; row++) {
+      for (let col = 0; col < width; col++) {
+        const y = height - 1 - row;
+        const occupied = axis === "y" ? volume.has(col, layer - 1, row)
+          : axis === "x" ? volume.has(layer - 1, y, col) : volume.has(col, y, layer - 1);
+        if (occupied) { data[row * width + col] = 1; count++; }
+      }
+    }
+    return { width, height, data, count, columnAxis: axis === "x" ? "Z" : "X", rowAxis: axis === "y" ? "Z" : "Y" };
+  }
+
+  function lineRuns(plane, direction, line) {
+    const row = direction === "row";
+    const reversed = plane.rowAxis === "Y";
+    const length = row ? plane.width : plane.height;
+    const screenLine = row && reversed ? plane.height - line : line - 1;
+    const ranges = [];
+    let count = 0;
+    let first = 0;
+    for (let position = 1; position <= length + 1; position++) {
+      const x = row ? position - 1 : screenLine;
+      const y = row ? screenLine : reversed ? plane.height - position : position - 1;
+      if (position <= length && plane.data[y * plane.width + x]) {
+        if (!first) first = position;
+        count++;
+      } else if (first) {
+        ranges.push([first, position - 1]);
+        first = 0;
+      }
+    }
+    return { ranges, count, axis: row ? plane.columnAxis : plane.rowAxis };
+  }
+
+  return { flatShape, volumeShape, slice, lineRuns };
+})();

@@ -1,0 +1,230 @@
+"use strict";
+
+(() => {
+  const { flatShape, volumeShape, slice, lineRuns } = BlockassoGeometry;
+  const { grid, isometric } = BlockassoShapeView;
+  const $ = id => document.getElementById(id);
+  const number = new Intl.NumberFormat("es-ES");
+  const names = {
+    "2d": { circle: "Círculo", semicircle: "Semicírculo", arc: "Arco" },
+    "3d": { sphere: "Esfera", dome: "Domo", torus: "Toro", cone: "Cono", cylinder: "Cilindro", pyramid: "Pirámide" },
+  };
+  const settings = {
+    "2d": { type: "circle", radius: 12, start: 0, sweep: 120, filled: false },
+    "3d": { type: "sphere", x: 25, y: 25, z: 25, hole: 40, filled: false },
+  };
+  const mosaicPage = $("mosaic-workspace");
+  const shapesPage = $("shapes-workspace");
+  const modeButtons = [...document.querySelectorAll("[data-mode]")];
+  const dimensionButtons = [...document.querySelectorAll("[data-shape-mode]")];
+  const viewButtons = [...document.querySelectorAll("[data-shape-view]")];
+  const directionButtons = [...document.querySelectorAll("[data-shape-direction]")];
+  let dimension = "2d";
+  let view = "plane";
+  let direction = "row";
+  let axis = "y";
+  let layer = 1;
+  let line = 1;
+  let turn = 0;
+  let geometry;
+  let plane;
+  let frame;
+
+  const is3D = () => dimension === "3d";
+  const lineLimit = () => direction === "row" ? plane.height : plane.width;
+  const bounded = (input, fallback) => {
+    const value = Number.isFinite(input.valueAsNumber) ? Math.round(input.valueAsNumber) : fallback;
+    return Math.max(Number(input.min), Math.min(Number(input.max), value));
+  };
+  const blockCount = count => `${number.format(count)} ${count === 1 ? "bloque" : "bloques"}`;
+
+  function choose(buttons, key, value) {
+    for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset[key] === value));
+  }
+
+  function geometryOptions() {
+    const selected = settings[dimension];
+    $("shape-2d-settings").hidden = is3D();
+    $("shape-3d-settings").hidden = !is3D();
+    $("shape-hole-field").hidden = selected.type !== "torus";
+    $("shape-angle-settings").hidden = selected.type !== "arc" && selected.type !== "semicircle";
+    $("shape-angle-note").hidden = $("shape-angle-settings").hidden;
+    $("shape-sweep-field").hidden = selected.type !== "arc";
+    $("shape-fill-field").hidden = selected.type === "arc";
+    $("shape-kind").value = selected.type;
+    $("shape-fill").value = String(selected.filled);
+  }
+
+  function paintGuide() {
+    const isRow = direction === "row";
+    const lineAxis = isRow ? plane.rowAxis : plane.columnAxis;
+    $("shape-line-label").textContent = `${isRow ? "Fila" : "Columna"} · ${lineAxis}`;
+    $("shape-line").max = lineLimit();
+    $("shape-line").value = line;
+    $("shape-line-prev").disabled = line <= 1;
+    $("shape-line-next").disabled = line >= lineLimit();
+    choose(directionButtons, "shapeDirection", direction);
+    const result = lineRuns(plane, direction, line);
+    $("shape-line-count").textContent = `${blockCount(result.count)} en esta línea`;
+    $("shape-runs").replaceChildren(...result.ranges.map(([first, last]) => {
+      const item = document.createElement("li");
+      const range = document.createElement("strong");
+      const count = document.createElement("span");
+      range.textContent = `${result.axis} ${first === last ? first : `${first}–${last}`}`;
+      count.textContent = blockCount(last - first + 1);
+      item.append(range, count);
+      return item;
+    }));
+    $("shape-runs").hidden = result.ranges.length === 0;
+  }
+
+  function render() {
+    if (shapesPage.hidden || !geometry) return;
+    const model = is3D() && view === "model";
+    const selected = settings[dimension];
+    $("shape-title").textContent = names[dimension][selected.type];
+    $("shape-dimensions").textContent = is3D()
+      ? `X ${geometry.x} × Y ${geometry.y} × Z ${geometry.z}`
+      : `${geometry.width} columnas × ${geometry.height} filas`;
+    $("shape-total").textContent = `${blockCount(geometry.count)} en total`;
+    $("shape-plane-status").textContent = is3D()
+      ? `${axis.toUpperCase()} ${layer} de ${geometry[axis]} · ${blockCount(plane.count)} en el plano`
+      : `${direction === "row" ? "Fila" : "Columna"} ${line}`;
+    $("shape-view-options").hidden = !is3D();
+    $("shape-layer-controls").hidden = !is3D();
+    $("shape-plane").hidden = model;
+    $("shape-model").hidden = !model;
+    choose(viewButtons, "shapeView", view);
+
+    if (is3D()) {
+      $("shape-layer-label").textContent = `${axis === "y" ? "Capa" : "Corte"} ${axis.toUpperCase()}`;
+      for (const id of ["shape-layer", "shape-layer-slider"]) {
+        $(id).max = geometry[axis];
+        $(id).value = layer;
+      }
+    }
+
+    if (model) isometric($("shape-isometric"), geometry, turn, axis, layer);
+    else {
+      $("shape-horizontal-axis").textContent = `${plane.columnAxis} →`;
+      $("shape-vertical-axis").textContent = `${plane.rowAxis === "Y" ? "↑" : "↓"} ${plane.rowAxis}`;
+      grid($("shape-grid"), plane, direction, line);
+    }
+    paintGuide();
+  }
+
+  function updatePlane(centerLine = false) {
+    if (is3D()) {
+      layer = Math.min(layer, geometry[axis]);
+      plane = slice(geometry, axis, layer);
+    } else plane = geometry;
+    line = centerLine ? Math.ceil(lineLimit() / 2) : Math.min(line, lineLimit());
+    render();
+  }
+
+  function rebuild(centerLine = false) {
+    geometry = is3D() ? volumeShape(settings[dimension]) : flatShape(settings[dimension]);
+    updatePlane(centerLine);
+  }
+
+  function setDimension(next) {
+    dimension = next;
+    view = is3D() ? "model" : "plane";
+    layer = 1;
+    choose(dimensionButtons, "shapeMode", dimension);
+    $("shape-kind").replaceChildren(...Object.entries(names[dimension]).map(([value, name]) => new Option(name, value)));
+    $("shape-fill").replaceChildren(new Option(is3D() ? "Hueca" : "Contorno", "false"),
+      new Option(is3D() ? "Maciza" : "Relleno", "true"));
+    geometryOptions();
+    rebuild(true);
+  }
+
+  for (const button of modeButtons) button.addEventListener("click", () => {
+    const shapes = button.dataset.mode === "shapes";
+    if (shapes === !shapesPage.hidden) return;
+    choose(modeButtons, "mode", button.dataset.mode);
+    mosaicPage.hidden = shapes;
+    $("mosaic-files").hidden = shapes;
+    shapesPage.hidden = !shapes;
+    if (!shapes) return;
+    document.dispatchEvent(new Event("blockasso:shapes"));
+    if (geometry) render();
+    else setDimension(dimension);
+  });
+
+  for (const button of dimensionButtons) button.addEventListener("click", () => {
+    if (dimension !== button.dataset.shapeMode) setDimension(button.dataset.shapeMode);
+  });
+  for (const button of viewButtons) button.addEventListener("click", () => {
+    view = button.dataset.shapeView;
+    render();
+  });
+  for (const button of directionButtons) button.addEventListener("click", () => {
+    if (direction === button.dataset.shapeDirection) return;
+    direction = button.dataset.shapeDirection;
+    line = Math.ceil(lineLimit() / 2);
+    view = "plane";
+    render();
+  });
+
+  $("shape-kind").addEventListener("change", event => {
+    settings[dimension].type = event.target.value;
+    geometryOptions();
+    rebuild(true);
+  });
+  $("shape-fill").addEventListener("change", event => {
+    settings[dimension].filled = event.target.value === "true";
+    rebuild();
+  });
+  for (const key of ["start", "sweep", "x", "y", "z", "hole"]) {
+    $(`shape-${key}`).addEventListener("change", event => {
+      const input = event.target;
+      settings[dimension][key] = bounded(input, settings[dimension][key]);
+      input.value = settings[dimension][key];
+      rebuild();
+    });
+  }
+
+  function setRadius(input) {
+    const config = settings["2d"];
+    config.radius = bounded(input, config.radius);
+    $("shape-radius").value = $("shape-radius-slider").value = config.radius;
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => { if (!is3D()) rebuild(); });
+  }
+  $("shape-radius").addEventListener("change", event => setRadius(event.target));
+  $("shape-radius-slider").addEventListener("input", event => setRadius(event.target));
+
+  function setLayer(input) {
+    layer = bounded(input, layer);
+    view = "plane";
+    updatePlane();
+  }
+  $("shape-layer").addEventListener("change", event => setLayer(event.target));
+  $("shape-layer-slider").addEventListener("input", event => setLayer(event.target));
+  $("shape-axis").addEventListener("change", event => {
+    axis = event.target.value;
+    layer = 1;
+    view = "plane";
+    updatePlane(true);
+  });
+
+  function setLine(value) {
+    line = Math.max(1, Math.min(lineLimit(), value));
+    view = "plane";
+    render();
+  }
+  $("shape-line").addEventListener("change", event => setLine(bounded(event.target, line)));
+  $("shape-line-prev").addEventListener("click", () => setLine(line - 1));
+  $("shape-line-next").addEventListener("click", () => setLine(line + 1));
+  $("shape-grid").addEventListener("click", event => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const row = direction === "row";
+    const position = row ? (event.clientY - rect.top) / rect.height : (event.clientX - rect.left) / rect.width;
+    const index = Math.floor(position * lineLimit());
+    setLine(row && plane.rowAxis === "Y" ? plane.height - index : index + 1);
+  });
+  $("shape-turn-left").addEventListener("click", () => { turn = (turn + 3) % 4; render(); });
+  $("shape-turn-right").addEventListener("click", () => { turn = (turn + 1) % 4; render(); });
+  $("theme").addEventListener("click", render);
+})();

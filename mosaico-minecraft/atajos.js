@@ -13,7 +13,7 @@
   let bridge;
 
   function perform(action) {
-    if (actions.has(action)) document.getElementById(action).click();
+    if (!document.getElementById("mosaic-workspace").hidden && actions.has(action)) document.getElementById(action).click();
   }
 
   document.addEventListener("keydown", event => {

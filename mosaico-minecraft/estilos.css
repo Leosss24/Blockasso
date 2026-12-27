@@ -36,6 +36,10 @@
   --logo-edge: #719173;
   --logo-face: #d3e2cf;
   --logo-light: #edf5e6;
+  --shape-voxel: #60977e;
+  --shape-active: #f0c979;
+  --shape-track: #354c40;
+  --shape-grid: #62776a70;
   font-family: "Segoe UI", system-ui, sans-serif;
 }
 
@@ -77,6 +81,10 @@
   --logo-edge: #718e74;
   --logo-face: #2d553b;
   --logo-light: #3a6849;
+  --shape-voxel: #589677;
+  --shape-active: #e6b24e;
+  --shape-track: #d7e5d7;
+  --shape-grid: #385e4c47;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -303,6 +311,57 @@ progress::-moz-progress-bar { background: var(--placed); }
 .shortcut-keys dd { margin: 0; color: var(--muted); white-space: nowrap; }
 .shortcut-keys kbd { display: inline-block; padding: 1px 5px 2px; border: 1px solid var(--border); border-radius: 4px; background: var(--input); color: var(--text); font: 11px Consolas, monospace; }
 
+.mode-options button { min-width: 84px; }
+.shape-stage { min-width: 0; }
+.shape-plane { position: relative; display: grid; justify-items: center; width: 100%; }
+.shape-plane canvas {
+  display: block;
+  width: min(100%, var(--plane-width), calc(var(--plane-aspect) * min(500px, 58svh)));
+  height: auto;
+  image-rendering: pixelated;
+  border: 1px solid var(--control-border);
+  background: var(--input);
+  cursor: crosshair;
+}
+.shape-axis { position: absolute; color: var(--muted); font: 11px ui-monospace, Consolas, monospace; pointer-events: none; }
+.shape-axis-horizontal { inset-block-start: -19px; }
+.shape-axis-vertical { inset-block-end: -18px; }
+.shape-model { position: relative; width: min(100%, 820px); }
+.shape-model canvas { width: 100%; height: auto; display: block; }
+.shape-rotation { position: absolute; inset: 0 0 auto auto; display: flex; gap: 6px; }
+.shape-rotation button { min-height: 34px; min-width: 34px; padding: 0; font-size: 19px; }
+.shape-footer { font-variant-numeric: tabular-nums; }
+.shape-footer span:first-child { color: var(--emphasis); font-weight: 650; }
+.shape-dimension, .shape-direction { display: flex; margin-top: 14px; }
+.shape-dimension button, .shape-direction button { flex: 1; }
+.shape-field, .shape-fields { display: grid; gap: 6px; margin-top: 13px; }
+.shape-field, .shape-fields label, .shape-line-controls label { color: var(--muted); font-size: 12px; }
+.shape-fields { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; }
+.shape-fields label { display: grid; gap: 6px; min-width: 0; }
+.shape-field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 39px;
+  padding: 6px 9px;
+  background: var(--input);
+  border: 1px solid var(--control-border);
+  border-radius: 7px;
+  color: var(--text);
+  font-size: 14px;
+}
+.shape-range { display: grid; grid-template-columns: minmax(0, 1fr) 64px; align-items: center; gap: 13px; }
+.shape-range input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--placed); }
+.shape-note { color: var(--muted); font-size: 11px; margin-top: 7px; }
+.shape-line-controls { display: grid; grid-template-columns: minmax(0, 1fr) 36px 62px 36px; align-items: center; gap: 6px; margin-top: 13px; }
+.shape-line-controls button { padding: 0; min-height: 39px; }
+.shape-line-count { color: var(--emphasis); font-size: 13px; font-weight: 650; margin-top: 13px; }
+.shape-runs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr)); gap: 5px; list-style: none; padding: 0; margin: 8px 0 0; }
+.shape-runs li {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 6px; padding: 6px 8px;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--input); font-size: 12px; font-variant-numeric: tabular-nums;
+}
+.shape-runs span { color: var(--muted); }
+
 @media (max-width: 940px) {
   .topbar-inner, .workspace { width: calc(100% - 40px); }
   .layout { gap: 15px; }
@@ -319,6 +378,13 @@ progress::-moz-progress-bar { background: var(--placed); }
   .topbar-inner { min-height: 68px; }
   .brand canvas { width: 146px; height: 20px; }
   .artwork-heading, .artwork-footer { padding-inline: 16px; }
+  .shape-stage { padding-block: 36px; }
+}
+
+@media (max-width: 700px) {
+  .topbar-inner { flex-wrap: wrap; gap: 8px 12px; padding-block: 10px; }
+  .mode-options { flex-basis: 100%; order: 3; }
+  .mode-options button { flex: 1; }
 }
 
 @media (max-width: 420px) {

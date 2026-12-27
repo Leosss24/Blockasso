@@ -24,6 +24,14 @@ En **Avance**, abre **Marcar filas o columnas** para registrar bloques ya coloca
 
 **Bloques pendientes**, dentro de **Avance**, muestra el total y los bloques que faltan de cada color en el NBT abierto. Las cantidades se actualizan con cada marca o corrección.
 
+## Formas
+
+En **2D** puedes construir círculos, semicírculos y arcos ajustando el radio entre 5 y 50 bloques. El ángulo inicial permite orientar el semicírculo o el arco, y la apertura define cuánto gira el arco.
+
+En **3D** puedes generar esferas, domos, toros, conos, cilindros y pirámides con dimensiones independientes en X, Y y Z. Gira la vista isométrica o elige un corte para ver el plano exacto. Los valores Y se cuentan desde la base.
+
+La **Guía de colocación** indica los tramos de bloques de la fila o columna elegida. Todas las posiciones empiezan en 1 dentro de la forma.
+
 ## Usar los atajos desde Minecraft
 
 En Windows, extrae el proyecto completo y ejecuta `Abrir guia con atajos.cmd`. En el navegador, pulsa **Activar atajos** antes de volver al juego. El lanzador se queda en el área de notificación de Windows. Desde su icono puedes volver a abrir la guía o cerrar los atajos.
