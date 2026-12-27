@@ -3,8 +3,8 @@
 (() => {
   const { flatShape, volumeShape, slice, lineRuns } = BlockassoGeometry;
   const { grid, orbit } = BlockassoShapeView;
+  const { t, number } = BlockassoLanguage;
   const $ = id => document.getElementById(id);
-  const number = new Intl.NumberFormat("es-ES");
   const names = {
     "2d": { circle: "Círculo", semicircle: "Semicírculo", arc: "Arco" },
     "3d": { sphere: "Esfera", dome: "Domo", torus: "Toro", cone: "Cono", cylinder: "Cilindro", pyramid: "Pirámide" },
@@ -42,7 +42,7 @@
     const value = Number.isFinite(input.valueAsNumber) ? Math.round(input.valueAsNumber) : fallback;
     return Math.max(Number(input.min), Math.min(Number(input.max), value));
   };
-  const blockCount = count => `${number.format(count)} ${count === 1 ? "bloque" : "bloques"}`;
+  const blockCount = count => count === 1 ? t("1 bloque") : t("{count} bloques", { count: number(count) });
 
   function choose(buttons, key, value) {
     for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset[key] === value));
@@ -64,14 +64,14 @@
   function paintGuide() {
     const isRow = direction === "row";
     const lineAxis = isRow ? plane.rowAxis : plane.columnAxis;
-    $("shape-line-label").textContent = `${isRow ? "Fila" : "Columna"} · ${lineAxis}`;
+    $("shape-line-label").textContent = `${t(isRow ? "Fila" : "Columna")} · ${lineAxis}`;
     $("shape-line").max = lineLimit();
     $("shape-line").value = line;
     $("shape-line-prev").disabled = line <= 1;
     $("shape-line-next").disabled = line >= lineLimit();
     choose(directionButtons, "shapeDirection", direction);
     const result = lineRuns(plane, direction, line);
-    $("shape-line-count").textContent = `${blockCount(result.count)} en esta línea`;
+    $("shape-line-count").textContent = t("{blocks} en esta línea", { blocks: blockCount(result.count) });
     $("shape-runs").replaceChildren(...result.ranges.map(([first, last]) => {
       const item = document.createElement("li");
       const range = document.createElement("strong");
@@ -88,14 +88,15 @@
     if (shapesPage.hidden || !geometry) return;
     const model = is3D() && view === "model";
     const selected = settings[dimension];
-    $("shape-title").textContent = names[dimension][selected.type];
+    $("shape-title").textContent = t(names[dimension][selected.type]);
     $("shape-dimensions").textContent = is3D()
       ? `X ${geometry.x} × Y ${geometry.y} × Z ${geometry.z}`
-      : `${geometry.width} columnas × ${geometry.height} filas`;
-    $("shape-total").textContent = `${blockCount(geometry.count)} en total`;
+      : t("{width} columnas × {height} filas", geometry);
+    $("shape-total").textContent = t("{blocks} en total", { blocks: blockCount(geometry.count) });
     $("shape-plane-status").textContent = is3D()
-      ? `${axis.toUpperCase()} ${layer} de ${geometry[axis]} · ${blockCount(plane.count)} en el plano`
-      : `${direction === "row" ? "Fila" : "Columna"} ${line}`;
+      ? t("{axis} {layer} de {size} · {blocks} en el plano",
+        { axis: axis.toUpperCase(), layer, size: geometry[axis], blocks: blockCount(plane.count) })
+      : `${t(direction === "row" ? "Fila" : "Columna")} ${line}`;
     $("shape-view-options").hidden = !is3D();
     $("shape-layer-controls").hidden = !is3D();
     $("shape-plane").hidden = model;
@@ -103,7 +104,7 @@
     choose(viewButtons, "shapeView", view);
 
     if (is3D()) {
-      $("shape-layer-label").textContent = `${axis === "y" ? "Capa" : "Corte"} ${axis.toUpperCase()}`;
+      $("shape-layer-label").textContent = t(axis === "y" ? "Capa {axis}" : "Corte {axis}", { axis: axis.toUpperCase() });
       for (const id of ["shape-layer", "shape-layer-slider"]) {
         $(id).max = geometry[axis];
         $(id).value = layer;
@@ -133,15 +134,19 @@
     updatePlane(centerLine);
   }
 
+  function localizeOptions() {
+    $("shape-kind").replaceChildren(...Object.entries(names[dimension]).map(([value, name]) => new Option(t(name), value)));
+    $("shape-fill").replaceChildren(new Option(t(is3D() ? "Hueca" : "Contorno"), "false"),
+      new Option(t(is3D() ? "Maciza" : "Relleno"), "true"));
+    geometryOptions();
+  }
+
   function setDimension(next) {
     dimension = next;
     view = is3D() ? "model" : "plane";
     layer = 1;
     choose(dimensionButtons, "shapeMode", dimension);
-    $("shape-kind").replaceChildren(...Object.entries(names[dimension]).map(([value, name]) => new Option(name, value)));
-    $("shape-fill").replaceChildren(new Option(is3D() ? "Hueca" : "Contorno", "false"),
-      new Option(is3D() ? "Maciza" : "Relleno", "true"));
-    geometryOptions();
+    localizeOptions();
     rebuild(true);
   }
 
@@ -314,5 +319,10 @@
   $("shape-zoom-out").addEventListener("click", () => zoomBy(.8));
   $("shape-reset-view").addEventListener("click", resetCamera);
   new ResizeObserver(requestOrbit).observe(modelCanvas);
+  document.addEventListener("blockasso:language", () => {
+    if (!geometry) return;
+    localizeOptions();
+    render();
+  });
   $("theme").addEventListener("click", render);
 })();

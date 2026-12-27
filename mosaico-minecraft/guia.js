@@ -3,13 +3,10 @@
 (() => {
   const { colors, load, validSize, encodeBytes, decodeBytes, maxBytes } = window.MosaicNBT;
   const { example, voices, sampleRate } = window.MosaicResources;
+  const { t, localizeText, LocalizedError, language, locale, number, percent } = BlockassoLanguage;
   const storageKey = "guia-mosaicos:v1:";
   const $ = id => document.getElementById(id);
-  const number = new Intl.NumberFormat("es-ES");
-  const percent = new Intl.NumberFormat("es-ES", { style: "percent", maximumFractionDigits: 1 });
-  const pendingColorOrder = colors.map((color, id) => ({ color, id }))
-    .filter(({ id }) => id !== 0)
-    .sort((a, b) => a.color.word.localeCompare(b.color.word, "es-ES"));
+  const pendingColorOrder = colors.slice(1).map((color, index) => ({ color, id: index + 1 }));
   const lineColorNames = {
     white: "blancos", orange: "naranjas", magenta: "magenta", light_blue: "azules claros",
     yellow: "amarillos", lime: "verde lima", pink: "rosas", gray: "grises oscuros",
@@ -50,11 +47,24 @@
   let currentCached = true;
   let routeFinished = false;
   let muted = storageGet("audio-muted") === true;
-  const savedVoice = storageGet("audio-voice");
-  let voiceId = Object.hasOwn(voices, savedVoice) ? savedVoice : "dora";
+  let audioLanguage = language();
+  let voiceId;
 
-  function notice(element, message, error = false) {
-    element.textContent = message;
+  const voiceNames = { dora: "Dora", alex: "Álex", heart: "Heart", michael: "Michael" };
+  const availableVoices = () => audioLanguage === "en" ? MosaicResources.englishVoices : voices;
+  const voiceStorageKey = () => audioLanguage === "en" ? "audio-voice-en" : "audio-voice";
+
+  function loadVoicePreference() {
+    const available = availableVoices();
+    const savedVoice = storageGet(voiceStorageKey());
+    const ids = Object.keys(available);
+    voiceId = Object.hasOwn(available, savedVoice) ? savedVoice : ids[0];
+    $("voice").replaceChildren(...ids.map(id => new Option(voiceNames[id], id)));
+    $("voice").value = voiceId;
+  }
+
+  function notice(element, message, error = false, values) {
+    localizeText(element, message, values);
     element.hidden = !message;
     element.dataset.error = String(error);
   }
@@ -140,9 +150,9 @@
       index: state.index, direction: state.direction, view: state.view, seconds: state.seconds, done: encodeBytes(state.done),
       autoNext: state.autoNext, anchorLine: state.anchorLine, awaitingLine: state.awaitingLine, batchSize: state.batchSize,
     });
-    $("save-status").textContent = saved
+    localizeText($("save-status"), saved
       ? currentCached ? "Guardado en este navegador" : "Vuelve a abrir el NBT para retomar"
-      : "El navegador no pudo guardar";
+      : "El navegador no pudo guardar");
   }
 
   function coordinates(index) {
@@ -195,11 +205,11 @@
     const selection = new Uint8Array(lineCount);
     for (const piece of value.split(",")) {
       const bounds = /^\s*(\d+)(?:\s*[-–—]\s*(\d+))?\s*$/.exec(piece);
-      if (!bounds) throw new Error("Escribe números o rangos separados por comas, por ejemplo 1, 4-8.");
+      if (!bounds) throw new LocalizedError("Escribe números o rangos separados por comas, por ejemplo 1, 4-8.");
       const first = Number(bounds[1]);
       const last = Number(bounds[2] ?? bounds[1]);
       if (first < 1 || last < first || last > lineCount) {
-        throw new Error(`Selecciona números del 1 al ${lineCount} y escribe los rangos de menor a mayor.`);
+        throw new LocalizedError("Selecciona números del 1 al {limit} y escribe los rangos de menor a mayor.", { limit: lineCount });
       }
       selection.fill(1, first - 1, last);
     }
@@ -213,7 +223,7 @@
 
   function refreshBulkHint() {
     const { lines } = linePosition(state.index, bulkAxis.value);
-    $("bulk-hint").textContent = `Del 1 al ${lines}. Puedes combinar números y rangos con comas.`;
+    localizeText($("bulk-hint"), "Del 1 al {lines}. Puedes combinar números y rangos con comas.", { lines });
     resetBulkFeedback();
   }
 
@@ -224,7 +234,7 @@
       selection = selectedLines(bulkLines.value, lines);
     } catch (error) {
       bulkLines.setAttribute("aria-invalid", "true");
-      notice($("bulk-status"), error.message, true);
+      notice($("bulk-status"), error.source, true, error.values);
       bulkLines.focus();
       return;
     }
@@ -245,9 +255,9 @@
       save();
     }
     bulkLines.removeAttribute("aria-invalid");
-    const action = done ? "marcado" : "desmarcado";
-    const message = changed === 1 ? `1 bloque ${action}.` : `${number.format(changed)} bloques ${action}s.`;
-    notice($("bulk-status"), message);
+    const message = done ? changed === 1 ? "1 bloque marcado." : "{count} bloques marcados."
+      : changed === 1 ? "1 bloque desmarcado." : "{count} bloques desmarcados.";
+    notice($("bulk-status"), message, false, { count: changed });
   }
 
   function traversal() {
@@ -278,11 +288,16 @@
 
   function positionLabel(index) {
     const { row, col } = coordinates(index);
-    return `Fila ${row + 1} · Columna ${col + 1}`;
+    return t("Fila {row} · Columna {col}", { row: row + 1, col: col + 1 });
   }
 
   function colorName({ word }) {
-    return word[0].toLocaleUpperCase("es-ES") + word.slice(1);
+    const label = t(word);
+    return label[0].toLocaleUpperCase(locale()) + label.slice(1);
+  }
+
+  function sortPendingColors() {
+    pendingColorOrder.sort((a, b) => t(a.color.word).localeCompare(t(b.color.word), locale()));
   }
 
   function renderPendingBlocks() {
@@ -295,12 +310,12 @@
       const label = document.createElement("span");
       label.textContent = colorName(color);
       const count = document.createElement("strong");
-      count.textContent = number.format(remaining);
+      count.textContent = number(remaining);
       item.append(label, count);
       items.push(item);
     }
     $("pending-blocks").hidden = false;
-    $("pending-total").textContent = number.format(mosaic.blocks - state.placed);
+    $("pending-total").textContent = number(mosaic.blocks - state.placed);
     $("pending-list").replaceChildren(...items);
     $("pending-list").hidden = items.length === 0;
     $("pending-empty").hidden = items.length !== 0;
@@ -359,10 +374,12 @@
     const labels = [];
     const tracks = [];
     const markers = [];
-    const axis = horizontal ? "Columnas" : "Filas";
+    const axis = t(horizontal ? "Columnas" : "Filas");
     const end = first + count;
     for (const { start, stop, color } of runs) {
-      const total = `${number.format(stop - start)} ${lineColorNames[color.key]}`;
+      const total = t("{count} {color}", {
+        count: stop - start, color: language() === "en" ? t(color.word) : lineColorNames[color.key],
+      });
       const range = `${start + 1}–${stop}`;
       const description = `${total} · ${axis} ${range}`;
 
@@ -410,7 +427,7 @@
     const base = state.index - step * position;
     const line = $("line");
     line.dataset.direction = state.view;
-    $("line-caption").textContent = horizontal ? `Fila ${row + 1}` : `Columna ${col + 1}`;
+    $("line-caption").textContent = horizontal ? `${t("Fila")} ${row + 1}` : `${t("Columna")} ${col + 1}`;
     const count = Math.min(length, horizontal ? 11 : 9);
     const first = Math.max(0, Math.min(position - Math.floor(count / 2), length - count));
     const items = $("line-detail");
@@ -428,7 +445,7 @@
       button.dataset.index = index;
       button.dataset.current = String(state.index === index);
       button.dataset.done = String(isDone(index));
-      button.setAttribute("aria-label", `${horizontal ? "Columna" : "Fila"} ${spot + 1}, ${pixel.word}`);
+      button.setAttribute("aria-label", `${t(horizontal ? "Columna" : "Fila")} ${spot + 1}, ${t(pixel.word)}`);
       if (state.index === index) button.setAttribute("aria-current", "true");
       const square = document.createElement("span");
       square.className = "pixel-sample";
@@ -472,8 +489,8 @@
     else if (following === path.endOfLine) {
       nextLabel = horizontal ? "Marcar y pasar a la siguiente fila" : "Marcar y pasar a la siguiente columna";
     }
-    next.title = nextLabel;
-    next.setAttribute("aria-label", nextLabel);
+    next.title = t(nextLabel);
+    next.setAttribute("aria-label", t(nextLabel));
     next.disabled = state.awaitingLine || (!run && last && routeFinished);
 
     const mirror = path.reversed;
@@ -500,23 +517,23 @@
     $("map-cursor").hidden = showProgress;
     $("map-legend").hidden = showProgress;
     $("progress-caption").hidden = !showProgress;
-    $("progress-caption").textContent = state.placed ? "Bloques colocados" : "Los bloques colocados aparecerán aquí.";
-    $("art").setAttribute("aria-label", showProgress ? "Mosaico de bloques colocados" : "Imagen del mosaico");
-    $("playback-title").textContent = showProgress ? "Reproducción" : "Bloque actual";
+    $("progress-caption").textContent = t(state.placed ? "Bloques colocados" : "Los bloques colocados aparecerán aquí.");
+    $("art").setAttribute("aria-label", t(showProgress ? "Mosaico de bloques colocados" : "Imagen del mosaico"));
+    $("playback-title").textContent = t(showProgress ? "Reproducción" : "Bloque actual");
     for (const button of routeButtons) button.setAttribute("aria-pressed", String(button.dataset.route === state.direction));
     for (const button of viewButtons) button.setAttribute("aria-pressed", String(button.dataset.view === state.view));
-    $("artwork-title").textContent = mosaic.name;
-    $("dimensions").textContent = `${mosaic.width} columnas × ${mosaic.height} filas`;
+    $("artwork-title").textContent = mosaic.isExample ? t("Mosaico de ejemplo") : mosaic.name;
+    $("dimensions").textContent = t("{width} columnas × {height} filas", mosaic);
     $("open-example").hidden = mosaic.isExample;
     $("auto-next").checked = state.autoNext;
     $("audio-enabled").checked = !muted;
     $("voice").value = voiceId;
     const grouped = !muted && state.batchSize > 1;
-    $("interval-label").textContent = grouped ? "Espera tras cada tanda" : "Intervalo entre colores";
-    $("interval").setAttribute("aria-label", grouped ? "Segundos de espera tras cada tanda" : "Segundos entre colores");
-    $("route-sense").textContent = state.direction === "row"
+    $("interval-label").textContent = t(grouped ? "Espera tras cada tanda" : "Intervalo entre colores");
+    $("interval").setAttribute("aria-label", t(grouped ? "Segundos de espera tras cada tanda" : "Segundos entre colores"));
+    $("route-sense").textContent = t(state.direction === "row"
       ? path.reversed ? "De derecha a izquierda" : "De izquierda a derecha"
-      : path.reversed ? "De abajo arriba" : "De arriba abajo";
+      : path.reversed ? "De abajo arriba" : "De arriba abajo");
     if (!locationDirty) {
       $("row").value = row + 1;
       $("column").value = col + 1;
@@ -528,14 +545,14 @@
     $("swatch").dataset.solid = String(Boolean(pixel.rgb));
     $("color-name").textContent = colorName(pixel);
     $("block-position").textContent = positionLabel(state.index);
-    $("playback-status").textContent = run
+    $("playback-status").textContent = t(run
       ? run.audible ? "Dictando" : "En marcha"
       : state.awaitingLine ? "Esperando OK"
-      : routeFinished ? state.autoNext ? "Fin del recorrido" : "Línea completada" : "En pausa";
+      : routeFinished ? state.autoNext ? "Fin del recorrido" : "Línea completada" : "En pausa");
     $("playback-status").dataset.active = String(Boolean(run));
     $("playback-status").dataset.waiting = String(state.awaitingLine);
     $("play").dataset.playing = String(Boolean(run));
-    $("play-label").textContent = run ? "Pausar" : state.awaitingLine ? "OK, continuar" : "Reproducir";
+    $("play-label").textContent = t(run ? "Pausar" : state.awaitingLine ? "OK, continuar" : "Reproducir");
     $("line-confirmation").hidden = !state.awaitingLine;
     if (state.awaitingLine) {
       $("next-line-position").textContent = positionLabel(path.indexAt(path.ordinal + 1));
@@ -548,8 +565,8 @@
     $("unmark").hidden = Boolean(run) || !isDone(state.index);
     $("progress").max = mosaic.blocks;
     $("progress").value = state.placed;
-    $("percent").textContent = percent.format(state.placed / mosaic.blocks);
-    $("count").textContent = `${number.format(state.placed)} de ${number.format(mosaic.blocks)} bloques`;
+    $("percent").textContent = percent(state.placed / mosaic.blocks);
+    $("count").textContent = t("{placed} de {total} bloques", { placed: state.placed, total: mosaic.blocks });
     renderPendingBlocks();
   }
 
@@ -581,14 +598,14 @@
     render();
     notice($("file-status"), "Leyendo el mosaico…");
     try {
-      if (file?.size > maxBytes) throw new Error("El archivo supera el límite de 32 MB.");
+      if (file?.size > maxBytes) throw new LocalizedError("El archivo supera el límite de 32 MB.");
       const bytes = file ? new Uint8Array(await file.arrayBuffer()) : decodeBytes(example);
       const artwork = await load(bytes);
       if (intent !== loadIntent) return;
       mount({ ...artwork, name: file ? file.name.replace(/\.nbt$/i, "") : "Mosaico de ejemplo", isExample: !file });
       notice($("file-status"), "");
     } catch (error) {
-      if (intent === loadIntent) notice($("file-status"), error.message || "No se pudo leer el archivo NBT.", true);
+      if (intent === loadIntent) notice($("file-status"), error.source || "No se pudo leer el archivo NBT.", true, error.values);
     }
   }
 
@@ -601,7 +618,7 @@
 
   function voiceBuffer(key) {
     if (!buffers.has(key)) {
-      const bytes = decodeBytes(voices[voiceId][key]);
+      const bytes = decodeBytes(availableVoices()[voiceId][key]);
       const samples = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
       const buffer = audio.createBuffer(1, bytes.byteLength / 2, sampleRate);
       const channel = buffer.getChannelData(0);
@@ -865,7 +882,7 @@
     const input = event.target;
     if (!canUseBatchSize(input.valueAsNumber)) {
       input.value = state.batchSize;
-      notice($("audio-status"), `Introduce un número entero de colores entre 1 y ${input.max}.`, true);
+      notice($("audio-status"), "Introduce un número entero de colores entre 1 y {max}.", true, { max: Number(input.max) });
       return;
     }
     const playing = Boolean(run) && !muted;
@@ -922,7 +939,7 @@
   });
   $("voice").addEventListener("change", event => {
     const selection = event.target.value;
-    if (selection === voiceId || !Object.hasOwn(voices, selection)) return;
+    if (selection === voiceId || !Object.hasOwn(availableVoices(), selection)) return;
     const playing = Boolean(run?.audible);
     if (playing) pause();
     else {
@@ -931,7 +948,7 @@
     }
     voiceId = selection;
     buffers.clear();
-    storageSet("audio-voice", voiceId);
+    storageSet(voiceStorageKey(), voiceId);
     render();
     if (playing) startPlayback();
   });
@@ -1043,6 +1060,17 @@
     save();
   });
 
+  document.addEventListener("blockasso:language", () => {
+    pause();
+    audioLanguage = language();
+    buffers.clear();
+    loadVoicePreference();
+    sortPendingColors();
+    render();
+  });
+
+  loadVoicePreference();
+  sortPendingColors();
   const last = restoreMosaic(storageGet("actual"));
   if (last) mount(last);
   else {

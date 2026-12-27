@@ -20,6 +20,8 @@ En **Recorrido** puedes configurar **Colores por tanda** y **Espera tras cada ta
 
 En **Voz del dictado** puedes elegir entre Dora y Álex. Ambas voces neuronales en castellano funcionan sin conexión. Puedes escucharlas pulsando **Repetir color**. [Modelo Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)
 
+El selector de idioma de la cabecera cambia la interfaz y el dictado entre español e inglés. En inglés puedes elegir Heart o Michael. La preferencia se guarda en el navegador.
+
 En **Avance**, abre **Marcar filas o columnas** para registrar bloques ya colocados. Puedes indicar una línea o una selección como `2, 5-8, 12`. Usa **Desmarcar** para corregir una selección. El selector de la cabecera cambia entre los modos claro y oscuro.
 
 **Bloques pendientes**, dentro de **Avance**, muestra el total y los bloques que faltan de cada color en el NBT abierto. Las cantidades se actualizan con cada marca o corrección.

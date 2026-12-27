@@ -1,6 +1,7 @@
 "use strict";
 
 (() => {
+  const { localizeText } = BlockassoLanguage;
   const keys = new Map([
     ["F7", "previous"],
     ["F8", "play"],
@@ -30,8 +31,8 @@
     bridge?.close();
     bridge = null;
     button.dataset.connected = "false";
-    button.textContent = "Activar atajos";
-    status.textContent = message;
+    localizeText(button, "Activar atajos");
+    localizeText(status, message);
   }
 
   button.addEventListener("click", () => {
@@ -41,12 +42,12 @@
     }
     const stream = new EventSource(`http://127.0.0.1:${endpoint[1]}/atajos/${endpoint[2]}`);
     bridge = stream;
-    button.textContent = "Desconectar";
-    status.textContent = "Conectando con el lanzador de Windows…";
+    localizeText(button, "Desconectar");
+    localizeText(status, "Conectando con el lanzador de Windows…");
     stream.onopen = () => {
       if (bridge !== stream) return;
       button.dataset.connected = "true";
-      status.textContent = "Atajos activos. Puedes volver a Minecraft.";
+      localizeText(status, "Atajos activos. Puedes volver a Minecraft.");
       document.getElementById("shortcut-keys").open = true;
     };
     stream.onmessage = event => {
@@ -58,8 +59,9 @@
     stream.onerror = () => {
       if (bridge !== stream) return;
       button.dataset.connected = "false";
-      status.textContent = "Conexión interrumpida. Comprueba que el lanzador sigue abierto.";
-      if (stream.readyState === EventSource.CLOSED) disconnect(status.textContent);
+      const message = "Conexión interrumpida. Comprueba que el lanzador sigue abierto.";
+      if (stream.readyState === EventSource.CLOSED) disconnect(message);
+      else localizeText(status, message);
     };
   });
 

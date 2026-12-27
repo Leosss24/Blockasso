@@ -1,6 +1,7 @@
 "use strict";
 
 window.MosaicNBT = (() => {
+  const { LocalizedError } = BlockassoLanguage;
   const dyes = [
     ["white", "blanco", 0xFFFFFF],
     ["orange", "naranja", 0xD87F33],
@@ -48,7 +49,7 @@ window.MosaicNBT = (() => {
 
   async function unpack(bytes) {
     if (!bytes.length || bytes.length > maxBytes) {
-      throw new Error("El archivo está vacío o supera los 32 MB.");
+      throw new LocalizedError("El archivo está vacío o supera los 32 MB.");
     }
     const gzip = bytes[0] === 0x1f && bytes[1] === 0x8b;
     const zlib = bytes[0] === 0x78 && ((bytes[0] << 8) | bytes[1]) % 31 === 0;
@@ -63,7 +64,7 @@ window.MosaicNBT = (() => {
       size += value.length;
       if (size > maxBytes) {
         await reader.cancel();
-        throw new Error("La estructura supera los 32 MB al descomprimirla.");
+        throw new LocalizedError("La estructura supera los 32 MB al descomprimirla.");
       }
       chunks.push(value);
     }
@@ -88,7 +89,7 @@ window.MosaicNBT = (() => {
     }
 
     function take(size) {
-      if (size < 0 || offset + size > bytes.length) throw new Error("El archivo NBT está incompleto.");
+      if (size < 0 || offset + size > bytes.length) throw new LocalizedError("El archivo NBT está incompleto.");
       const start = offset;
       offset += size;
       return bytes.subarray(start, offset);
@@ -99,7 +100,7 @@ window.MosaicNBT = (() => {
     }
 
     function payload(type, depth) {
-      if (depth > 64) throw new Error("El archivo NBT tiene demasiados niveles.");
+      if (depth > 64) throw new LocalizedError("El archivo NBT tiene demasiados niveles.");
       switch (type) {
         case 1: return number("getInt8", 1);
         case 2: return number("getInt16", 2);
@@ -113,7 +114,7 @@ window.MosaicNBT = (() => {
           const item = number("getUint8", 1);
           const count = number("getInt32", 4);
           if (count < 0 || count > maxCells * 2 || (count > 0 && item === 0)) {
-            throw new Error("El archivo NBT contiene una lista no válida o demasiado grande.");
+            throw new LocalizedError("El archivo NBT contiene una lista no válida o demasiado grande.");
           }
           return Array.from({ length: count }, () => payload(item, depth + 1));
         }
@@ -129,11 +130,11 @@ window.MosaicNBT = (() => {
         }
         case 11: return take(number("getInt32", 4) * 4);
         case 12: return take(number("getInt32", 4) * 8);
-        default: throw new Error("El archivo contiene un tipo de dato NBT no válido.");
+        default: throw new LocalizedError("El archivo contiene un tipo de dato NBT no válido.");
       }
     }
 
-    if (number("getUint8", 1) !== 10) throw new Error("El archivo no es un NBT de estructura de Minecraft Java.");
+    if (number("getUint8", 1) !== 10) throw new LocalizedError("El archivo no es un NBT de estructura de Minecraft Java.");
     string();
     return payload(10, 0);
   }
@@ -147,11 +148,11 @@ window.MosaicNBT = (() => {
     const palette = root.palette ?? root.palettes?.[0];
     if (!Array.isArray(root.size) || root.size.length !== 3 ||
         !Array.isArray(palette) || !Array.isArray(root.blocks)) {
-      throw new Error("Selecciona un .nbt de estructura de Minecraft Java que incluya bloques y una paleta.");
+      throw new LocalizedError("Selecciona un .nbt de estructura de Minecraft Java que incluya bloques y una paleta.");
     }
     const [width, layers, height] = root.size;
     if (!validSize(width, height) || !Number.isInteger(layers) || layers < 1) {
-      throw new Error("Las dimensiones de la estructura no son válidas o el mosaico es demasiado grande.");
+      throw new LocalizedError("Las dimensiones de la estructura no son válidas o el mosaico es demasiado grande.");
     }
     const paletteNames = palette.map(entry => entry?.Name);
     const paletteIds = paletteNames.map(name => blockColors.get(name) ?? 0);
@@ -162,11 +163,11 @@ window.MosaicNBT = (() => {
       const state = block?.state;
       if (!Array.isArray(pos) || pos.length !== 3 || !pos.every(Number.isInteger) ||
           !Number.isInteger(state) || typeof paletteNames[state] !== "string") {
-        throw new Error("El archivo contiene un bloque sin posición o sin material válido.");
+        throw new LocalizedError("El archivo contiene un bloque sin posición o sin material válido.");
       }
       const [x, y, z] = pos;
       if (x < 0 || x >= width || y < 0 || y >= layers || z < 0 || z >= height) {
-        throw new Error("El archivo contiene bloques fuera de las dimensiones de la estructura.");
+        throw new LocalizedError("El archivo contiene bloques fuera de las dimensiones de la estructura.");
       }
       if (transparent.has(paletteNames[state])) continue;
       const index = z * width + x;
@@ -191,7 +192,7 @@ window.MosaicNBT = (() => {
       blocks++;
     }
     if (!blocks) {
-      throw new Error("No se encontraron alfombras, lana, hormigón ni cemento de colores en la superficie del mosaico.");
+      throw new LocalizedError("No se encontraron alfombras, lana, hormigón ni cemento de colores en la superficie del mosaico.");
     }
     const artworkWidth = right - left + 1;
     const artworkHeight = last - first + 1;
@@ -212,7 +213,7 @@ window.MosaicNBT = (() => {
       return { ...mosaic, key };
     } catch (error) {
       if (error instanceof RangeError || error instanceof TypeError) {
-        throw new Error("El archivo está dañado o este navegador no puede leer su formato NBT.");
+        throw new LocalizedError("El archivo está dañado o este navegador no puede leer su formato NBT.");
       }
       throw error;
     }

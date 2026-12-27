@@ -6,7 +6,9 @@
   <meta name="theme-color" content="#101714">
   <title>BLOCKASSO</title>
   <link rel="stylesheet" href="estilos.css">
+  <script defer src="idioma.js"></script>
   <script defer src="recursos.js"></script>
+  <script defer src="voces-ingles.js"></script>
   <script defer src="nbt.js"></script>
   <script defer src="guia.js"></script>
   <script defer src="atajos.js"></script>
@@ -20,16 +22,23 @@
     <div class="topbar-inner">
       <div class="brand">
         <h1><span id="brand-text">BLOCKASSO</span><canvas id="brand-art" aria-hidden="true" hidden></canvas></h1>
+        <p class="brand-credit" lang="en"><span id="brand-credit-text">by Leosss</span><canvas id="brand-credit-art" aria-hidden="true" hidden></canvas></p>
       </div>
       <nav class="segmented mode-options" aria-label="Modo de Blockasso">
         <button type="button" data-mode="mosaic" aria-pressed="true">Mosaico</button>
         <button type="button" data-mode="shapes" aria-pressed="false">Formas</button>
       </nav>
-      <div class="file-actions">
-        <button id="theme" class="button subtle theme-button" type="button" aria-label="Cambiar al modo claro" title="Cambiar al modo claro">
-          <span id="theme-icon" class="theme-icon" aria-hidden="true">☀</span>
-          <span id="theme-label">Claro</span>
-        </button>
+      <div class="header-actions file-actions">
+        <div class="header-preferences file-actions">
+          <select id="language" aria-label="Idioma">
+            <option value="es" lang="es">Español</option>
+            <option value="en" lang="en">English</option>
+          </select>
+          <button id="theme" class="button subtle theme-button" type="button" aria-label="Cambiar al modo claro" title="Cambiar al modo claro">
+            <span id="theme-icon" class="theme-icon" aria-hidden="true">☀</span>
+            <span id="theme-label">Claro</span>
+          </button>
+        </div>
         <div class="file-actions" id="mosaic-files">
           <button id="open-example" class="button subtle" type="button" hidden>Ver ejemplo</button>
           <button id="open-file" class="button primary" type="button"><span class="folder-icon" aria-hidden="true"></span>Abrir NBT</button>
