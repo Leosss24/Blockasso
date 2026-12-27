@@ -306,7 +306,7 @@
             <p class="shape-note" id="shape-angle-note" hidden>0° apunta a la derecha y 90° hacia arriba.</p>
           </div>
           <div id="shape-3d-settings" hidden>
-            <div class="shape-fields" aria-label="Medidas en bloques">
+            <div class="shape-fields" id="shape-size-fields" aria-label="Medidas en bloques">
               <label for="shape-x">X · Ancho<input id="shape-x" type="number" min="3" max="101" value="25"></label>
               <label for="shape-y">Y · Altura<input id="shape-y" type="number" min="3" max="101" value="25"></label>
               <label for="shape-z">Z · Fondo<input id="shape-z" type="number" min="3" max="101" value="25"></label>
@@ -314,6 +314,54 @@
             <label class="shape-field" id="shape-hole-field" for="shape-hole" hidden>Abertura del toro (%)
               <input id="shape-hole" type="number" min="10" max="75" value="40">
             </label>
+            <label class="shape-field" id="shape-dome-field" for="shape-dome-sides" hidden>Base de la cúpula
+              <select id="shape-dome-sides">
+                <option value="0">Circular</option>
+                <option value="5">5 lados</option>
+                <option value="6">6 lados</option>
+                <option value="7">7 lados</option>
+                <option value="8">8 lados</option>
+                <option value="10">10 lados</option>
+                <option value="12">12 lados</option>
+              </select>
+            </label>
+            <div id="shape-arcade-settings" hidden>
+              <label class="shape-field" for="shape-arch-profile">Perfil del arco
+                <select id="shape-arch-profile">
+                  <option value="round">Medio punto</option>
+                  <option value="segmental">Rebajado</option>
+                  <option value="pointed">Ojival</option>
+                  <option value="horseshoe">Herradura</option>
+                </select>
+              </label>
+              <div class="shape-fields architecture-fields">
+                <label for="shape-arch-span">Anchura del hueco<input id="shape-arch-span" type="number" min="3" max="35" value="13"></label>
+                <label for="shape-arch-rise">Altura de la curva<input id="shape-arch-rise" type="number" min="1" max="35" value="7"></label>
+                <label for="shape-arch-support">Altura de los pilares<input id="shape-arch-support" type="number" min="0" max="42" value="8"></label>
+                <label for="shape-arch-wall">Grosor del arco<input id="shape-arch-wall" type="number" min="1" max="6" value="2"></label>
+                <label for="shape-arch-depth">Fondo en Z<input id="shape-arch-depth" type="number" min="1" max="24" value="3"></label>
+                <label for="shape-arch-count">Número de arcos<input id="shape-arch-count" type="number" min="1" max="10" value="3"></label>
+                <label for="shape-arch-gap">Separación en X<input id="shape-arch-gap" type="number" min="0" max="14" value="0" aria-describedby="shape-arch-gap-note"></label>
+              </div>
+              <p class="shape-note" id="shape-arch-gap-note">Con separación 0, los arcos comparten pilares.</p>
+            </div>
+            <div id="shape-column-settings" hidden>
+              <label class="shape-field" for="shape-column-style">Estilo de columna
+                <select id="shape-column-style">
+                  <option value="smooth">Lisa</option>
+                  <option value="fluted">Estriada</option>
+                  <option value="spiral">Salomónica</option>
+                  <option value="stepped">Cuadrada escalonada</option>
+                </select>
+              </label>
+              <label class="shape-field" id="shape-column-turns-field" for="shape-column-turns" hidden>Vueltas de la espiral
+                <input id="shape-column-turns" type="number" min="1" max="4" value="1">
+              </label>
+              <label class="shape-join">
+                <span>Base y capitel</span>
+                <input id="shape-column-trim" type="checkbox" checked>
+              </label>
+            </div>
           </div>
           <label class="shape-field" id="shape-fill-field" for="shape-fill">Construcción
             <select id="shape-fill"></select>

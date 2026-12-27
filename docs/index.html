@@ -381,6 +381,7 @@ progress::-moz-progress-bar { background: var(--placed); }
 .shape-field, .shape-fields label, .shape-line-controls label { color: var(--muted); font-size: 12px; }
 .shape-fields { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; }
 .shape-fields label { display: grid; gap: 6px; min-width: 0; }
+.architecture-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .shape-join {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   margin-top: 16px; padding-top: 13px; border-top: 1px solid var(--border);
@@ -752,7 +753,7 @@ progress::-moz-progress-bar { background: var(--placed); }
             <p class="shape-note" id="shape-angle-note" hidden>0° apunta a la derecha y 90° hacia arriba.</p>
           </div>
           <div id="shape-3d-settings" hidden>
-            <div class="shape-fields" aria-label="Medidas en bloques">
+            <div class="shape-fields" id="shape-size-fields" aria-label="Medidas en bloques">
               <label for="shape-x">X · Ancho<input id="shape-x" type="number" min="3" max="101" value="25"></label>
               <label for="shape-y">Y · Altura<input id="shape-y" type="number" min="3" max="101" value="25"></label>
               <label for="shape-z">Z · Fondo<input id="shape-z" type="number" min="3" max="101" value="25"></label>
@@ -760,6 +761,54 @@ progress::-moz-progress-bar { background: var(--placed); }
             <label class="shape-field" id="shape-hole-field" for="shape-hole" hidden>Abertura del toro (%)
               <input id="shape-hole" type="number" min="10" max="75" value="40">
             </label>
+            <label class="shape-field" id="shape-dome-field" for="shape-dome-sides" hidden>Base de la cúpula
+              <select id="shape-dome-sides">
+                <option value="0">Circular</option>
+                <option value="5">5 lados</option>
+                <option value="6">6 lados</option>
+                <option value="7">7 lados</option>
+                <option value="8">8 lados</option>
+                <option value="10">10 lados</option>
+                <option value="12">12 lados</option>
+              </select>
+            </label>
+            <div id="shape-arcade-settings" hidden>
+              <label class="shape-field" for="shape-arch-profile">Perfil del arco
+                <select id="shape-arch-profile">
+                  <option value="round">Medio punto</option>
+                  <option value="segmental">Rebajado</option>
+                  <option value="pointed">Ojival</option>
+                  <option value="horseshoe">Herradura</option>
+                </select>
+              </label>
+              <div class="shape-fields architecture-fields">
+                <label for="shape-arch-span">Anchura del hueco<input id="shape-arch-span" type="number" min="3" max="35" value="13"></label>
+                <label for="shape-arch-rise">Altura de la curva<input id="shape-arch-rise" type="number" min="1" max="35" value="7"></label>
+                <label for="shape-arch-support">Altura de los pilares<input id="shape-arch-support" type="number" min="0" max="42" value="8"></label>
+                <label for="shape-arch-wall">Grosor del arco<input id="shape-arch-wall" type="number" min="1" max="6" value="2"></label>
+                <label for="shape-arch-depth">Fondo en Z<input id="shape-arch-depth" type="number" min="1" max="24" value="3"></label>
+                <label for="shape-arch-count">Número de arcos<input id="shape-arch-count" type="number" min="1" max="10" value="3"></label>
+                <label for="shape-arch-gap">Separación en X<input id="shape-arch-gap" type="number" min="0" max="14" value="0" aria-describedby="shape-arch-gap-note"></label>
+              </div>
+              <p class="shape-note" id="shape-arch-gap-note">Con separación 0, los arcos comparten pilares.</p>
+            </div>
+            <div id="shape-column-settings" hidden>
+              <label class="shape-field" for="shape-column-style">Estilo de columna
+                <select id="shape-column-style">
+                  <option value="smooth">Lisa</option>
+                  <option value="fluted">Estriada</option>
+                  <option value="spiral">Salomónica</option>
+                  <option value="stepped">Cuadrada escalonada</option>
+                </select>
+              </label>
+              <label class="shape-field" id="shape-column-turns-field" for="shape-column-turns" hidden>Vueltas de la espiral
+                <input id="shape-column-turns" type="number" min="1" max="4" value="1">
+              </label>
+              <label class="shape-join">
+                <span>Base y capitel</span>
+                <input id="shape-column-trim" type="checkbox" checked>
+              </label>
+            </div>
           </div>
           <label class="shape-field" id="shape-fill-field" for="shape-fill">Construcción
             <select id="shape-fill"></select>
@@ -895,6 +944,15 @@ globalThis.BlockassoLanguage = (() => {
     Forma: "Shape", "Dimensiones de la forma": "Shape dimensions", "Vista de la forma": "Shape view", "Tipo de forma": "Shape type",
     "Círculo": "Circle", "Semicírculo": "Semicircle", Arco: "Arc", Esfera: "Sphere", Domo: "Dome", Toro: "Torus",
     Cono: "Cone", Cilindro: "Cylinder", "Pirámide": "Pyramid", Plano: "Plan", "Vista 3D": "3D view",
+    Arcada: "Arcade", "Columna decorativa": "Decorative column",
+    "Base de la cúpula": "Dome base", Circular: "Circular",
+    "5 lados": "5 sides", "6 lados": "6 sides", "7 lados": "7 sides", "8 lados": "8 sides", "10 lados": "10 sides", "12 lados": "12 sides",
+    "Perfil del arco": "Arch profile", "Medio punto": "Round", Rebajado: "Segmental", Ojival: "Pointed", Herradura: "Horseshoe",
+    "Anchura del hueco": "Opening width", "Altura de la curva": "Arch rise", "Altura de los pilares": "Pier height",
+    "Grosor del arco": "Arch thickness", "Fondo en Z": "Depth along Z", "Número de arcos": "Number of arches",
+    "Separación en X": "Gap along X", "Con separación 0, los arcos comparten pilares.": "Set the gap to 0 to share piers between arches.",
+    "Estilo de columna": "Column style", Lisa: "Smooth", Estriada: "Fluted", "Salomónica": "Spiral",
+    "Cuadrada escalonada": "Stepped square", "Vueltas de la espiral": "Spiral turns", "Base y capitel": "Base and capital",
     "Cuadrícula de la forma": "Shape grid", "Vista 3D de los bloques": "3D view of the blocks",
     "Controles de la vista 3D": "3D view controls", "Girar a la izquierda": "Rotate left", "Girar a la derecha": "Rotate right",
     Alejar: "Zoom out", Acercar: "Zoom in", Restablecer: "Reset", "Restablecer la vista 3D": "Reset 3D view",
@@ -2655,13 +2713,169 @@ globalThis.BlockassoGeometry = (() => {
     return distances;
   }
 
-  function volumeShape({ type, x: width, y: height, z: depth, hole, filled, joinBlocks }) {
+  function polygonProfile(width, depth, sides) {
+    const step = 2 * Math.PI / sides;
+    const start = -Math.PI / 2;
+    const vertices = Array.from({ length: sides }, (_, i) =>
+      [Math.cos(start + step * i), Math.sin(start + step * i)]);
+    const xs = vertices.map(([x]) => x), zs = vertices.map(([, z]) => z);
+    const left = Math.min(...xs), right = Math.max(...xs), near = Math.min(...zs), far = Math.max(...zs);
+    const cellX = (right - left) / width, cellZ = (far - near) / depth;
+    const apothem = Math.cos(step / 2);
+    const sidesWithCellReach = vertices.map((_, i) => {
+      const angle = start + step * (i + .5);
+      const x = Math.cos(angle), z = Math.sin(angle);
+      return { x, z, reach: (Math.abs(x) * cellX + Math.abs(z) * cellZ) / 2 };
+    });
+    const distances = new Float64Array(width * depth);
+    for (let z = 0; z < depth; z++) {
+      const startZ = near + z * cellZ, endZ = startZ + cellZ;
+      const cz = (startZ + endZ) / 2;
+      for (let x = 0; x < width; x++) {
+        const startX = left + x * cellX, endX = startX + cellX;
+        const cx = (startX + endX) / 2;
+        // Find the smallest scaled polygon that overlaps this block's footprint.
+        let radius = Math.max(0, startX / right, endX / left, startZ / far, endZ / near);
+        for (const side of sidesWithCellReach) {
+          radius = Math.max(radius, (side.x * cx + side.z * cz - side.reach) / apothem);
+        }
+        distances[z * width + x] = radius;
+      }
+    }
+    return distances;
+  }
+
+  function volumeData(width, height, depth, data, count) {
+    return {
+      x: width, y: height, z: depth, data, count,
+      has(x, y, z) {
+        return x >= 0 && x < width && y >= 0 && y < height && z >= 0 && z < depth
+          && Boolean(data[(y * depth + z) * width + x]);
+      },
+    };
+  }
+
+  function arcadeVolume({ profile, span, rise, support, wall, archCount, gap, archDepth }) {
+    const archWidth = span + 2 * wall;
+    const height = support + rise + wall;
+    const pitch = gap ? archWidth + gap : span + wall;
+    const width = archWidth + (archCount - 1) * pitch;
+    const half = span / 2;
+    const segmentRadius = (half ** 2 + rise ** 2) / (2 * rise);
+    const pointedOffset = (rise ** 2 - half ** 2) / (2 * half);
+    const horseshoeCenter = Math.floor(rise * .44);
+    const horseshoeRadius = rise - horseshoeCenter;
+    const opening = new Uint8Array(archWidth * height);
+    const openingStarts = new Uint8Array(support + rise);
+    const openingEnds = new Uint8Array(support + rise);
+    const arch = new Uint8Array(opening.length);
+
+    for (let y = 0; y < support + rise; y++) {
+      const aboveSpring = Math.max(0, y - support);
+      let clearHalf = half;
+      switch (profile) {
+        case "segmental":
+          clearHalf = Math.sqrt(Math.max(0, segmentRadius ** 2 - (aboveSpring + segmentRadius - rise) ** 2));
+          break;
+        case "pointed":
+          clearHalf = Math.sqrt(Math.max(0, (half + pointedOffset) ** 2 - aboveSpring ** 2)) - pointedOffset;
+          break;
+        case "horseshoe":
+          clearHalf = half * Math.sqrt(Math.max(0, 1 - ((aboveSpring - horseshoeCenter) / horseshoeRadius) ** 2));
+          break;
+        default: clearHalf = half * Math.sqrt(1 - (aboveSpring / rise) ** 2);
+      }
+      const center = archWidth / 2 - .5;
+      clearHalf = Math.max(.5, clearHalf) + epsilon;
+      const left = Math.max(wall, Math.ceil(center - clearHalf));
+      const right = Math.min(wall + span, Math.floor(center + clearHalf) + 1);
+      openingStarts[y] = left;
+      openingEnds[y] = right;
+      opening.fill(1, y * archWidth + left, y * archWidth + right);
+    }
+
+    // Expand the opening by the wall thickness to build a curved frame around it.
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < archWidth; x++) {
+        const index = y * archWidth + x;
+        if (opening[index]) continue;
+        if (y < support) { arch[index] = 1; continue; }
+        for (let dy = -wall; dy <= wall; dy++) {
+          const row = y + dy;
+          if (row < 0 || row >= support + rise) continue;
+          const reach = Math.floor(Math.sqrt(wall ** 2 - dy ** 2));
+          if (x + reach >= openingStarts[row] && x - reach < openingEnds[row]) {
+            arch[index] = 1;
+            break;
+          }
+        }
+      }
+    }
+
+    const facade = new Uint8Array(width * height);
+    for (let bay = 0; bay < archCount; bay++) {
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < archWidth; x++) {
+          if (arch[y * archWidth + x]) facade[y * width + bay * pitch + x] = 1;
+        }
+      }
+    }
+    const data = new Uint8Array(width * height * archDepth);
+    for (let y = 0; y < height; y++) {
+      const row = facade.subarray(y * width, (y + 1) * width);
+      for (let z = 0; z < archDepth; z++) data.set(row, (y * archDepth + z) * width);
+    }
+    const count = facade.reduce((total, cell) => total + cell, 0) * archDepth;
+    return volumeData(width, height, archDepth, data, count);
+  }
+
+  function columnVolume({ x: width, y: height, z: depth, style, turns, trim }) {
+    const square = style === "stepped";
+    const ribbed = style === "fluted" || style === "spiral";
+    const edges = Array.from({ length: width * depth }, (_, i) => {
+      const x = (2 * (i % width) + 1 - width) / width;
+      const z = (2 * Math.floor(i / width) + 1 - depth) / depth;
+      const nearX = Math.max(0, Math.abs(x) - 1 / width);
+      const nearZ = Math.max(0, Math.abs(z) - 1 / depth);
+      return { radius: square ? Math.max(nearX, nearZ) : Math.hypot(nearX, nearZ), angle: Math.atan2(z, x) };
+    });
+    const band = trim ? Math.min(4, Math.floor(height / 4)) : 0;
+    const data = new Uint8Array(width * height * depth);
+    let count = 0;
+    for (let y = 0; y < height; y++) {
+      const edge = Math.min(y, height - 1 - y);
+      const molding = edge < band;
+      const shaftHeight = Math.max(1, height - 2 * band - 1);
+      const fraction = Math.max(0, Math.min(1, (y - band) / shaftHeight));
+      const radius = molding ? 1 - .2 * edge / band : (band ? .76 : 1) * (1 - .08 * fraction);
+      for (let i = 0; i < edges.length; i++) {
+        const cell = edges[i];
+        let limit = radius;
+        if (ribbed && !molding) {
+          const phase = style === "spiral" ? 2 * Math.PI * turns * fraction : 0;
+          const ribs = style === "spiral" ? 4 : 8;
+          limit *= .88 + .12 * Math.cos(ribs * (cell.angle - phase));
+        }
+        if (cell.radius <= limit + epsilon) {
+          data[y * edges.length + i] = 1;
+          count++;
+        }
+      }
+    }
+    return volumeData(width, height, depth, data, count);
+  }
+
+  function volumeShape(options) {
+    const { type, x: width, y: height, z: depth, hole, sides, filled, joinBlocks } = options;
+    if (type === "arcade") return arcadeVolume(options);
+    if (type === "column") return columnVolume(options);
     const pyramid = type === "pyramid";
     const xAxis = pyramid ? profile(width) : null;
     const zAxis = pyramid ? profile(depth) : null;
     // Keep a connected cap even at the tip of a tall or narrow rounded shape.
     const minCapRadius = Math.max((width % 2) / width, (depth % 2) / depth);
-    const horizontalProfile = pyramid ? null : radialProfile(width, depth, type === "torus" ? hole : undefined);
+    const horizontalProfile = pyramid ? null : type === "dome" && sides ? polygonProfile(width, depth, sides)
+      : radialProfile(width, depth, type === "torus" ? hole : undefined);
 
     const offset = (x, y, z) => (y * depth + z) * width + x;
     const valid = (x, y, z) => x >= 0 && x < width && y >= 0 && y < height && z >= 0 && z < depth;
@@ -2707,7 +2921,7 @@ globalThis.BlockassoGeometry = (() => {
         }
       }
     }
-    return { x: width, y: height, z: depth, data, count, has: (x, y, z) => valid(x, y, z) && Boolean(data[offset(x, y, z)]) };
+    return volumeData(width, height, depth, data, count);
   }
 
   function slice(volume, axis, layer) {
@@ -2792,9 +3006,9 @@ globalThis.BlockassoShapeView = (() => {
       if (!layout.width || !layout.height) return;
       ctx = resizeCanvas(canvas, layout.width, layout.height);
     } else {
-      const scale = 20;
-      canvas.width = width * scale;
-      canvas.height = height * scale;
+      const scale = Math.min(20, 4096 / Math.max(width, height), Math.sqrt(4_000_000 / (width * height)));
+      canvas.width = Math.ceil(width * scale);
+      canvas.height = Math.ceil(height * scale);
       canvas.style.setProperty("--plane-aspect", width / height);
       canvas.style.setProperty("--plane-width", `${Math.max(120, width * 27)}px`);
       layout = { width: canvas.width, height: canvas.height, scale, x: 0, y: 0 };
@@ -2975,12 +3189,19 @@ globalThis.BlockassoShapeView = (() => {
   const $ = id => document.getElementById(id);
   const names = {
     "2d": { circle: "Círculo", semicircle: "Semicírculo", arc: "Arco" },
-    "3d": { sphere: "Esfera", dome: "Domo", torus: "Toro", cone: "Cono", cylinder: "Cilindro", pyramid: "Pirámide" },
+    "3d": {
+      sphere: "Esfera", dome: "Domo", torus: "Toro", cone: "Cono", cylinder: "Cilindro",
+      pyramid: "Pirámide", arcade: "Arcada", column: "Columna decorativa",
+    },
   };
   const settings = {
     "2d": { type: "circle", radius: 12, start: 0, sweep: 120, filled: false },
-    "3d": { type: "sphere", x: 25, y: 25, z: 25, hole: 40, filled: false },
+    "3d": { type: "sphere", x: 25, y: 25, z: 25, hole: 40, sides: 0, filled: false },
   };
+  const arcade = { profile: "round", span: 13, support: 8, wall: 2, archDepth: 3, archCount: 3, gap: 0 };
+  const archRises = { segmental: 4, pointed: 10, horseshoe: 10 };
+  const column = { style: "smooth", x: 15, y: 30, z: 15, turns: 1, trim: true };
+  const archFields = { span: "span", support: "support", wall: "wall", depth: "archDepth", count: "archCount", gap: "gap" };
   const mosaicPage = $("mosaic-workspace");
   const shapesPage = $("shapes-workspace");
   const modelCanvas = $("shape-isometric");
@@ -3022,18 +3243,53 @@ globalThis.BlockassoShapeView = (() => {
     for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset[key] === value));
   }
 
+  function archRiseLimits() {
+    const half = arcade.span / 2;
+    switch (arcade.profile) {
+      case "segmental": return { min: 1, max: Math.max(1, Math.ceil(half) - 1) };
+      case "pointed": return { min: Math.floor(half) + 1, max: 35 };
+      case "horseshoe": return { min: 3, max: 35 };
+      default: return { min: Math.ceil(half), max: Math.ceil(half) };
+    }
+  }
+
+  function arcRise() {
+    const { min, max } = archRiseLimits();
+    return Math.max(min, Math.min(max, archRises[arcade.profile] ?? min));
+  }
+
+  function syncArcRise() {
+    const input = $("shape-arch-rise");
+    const { min, max } = archRiseLimits();
+    input.min = min;
+    input.max = max;
+    input.readOnly = arcade.profile === "round";
+    input.value = arcRise();
+  }
+
   function geometryOptions() {
     const selected = settings[dimension];
+    const architectural = selected.type === "arcade" || selected.type === "column";
     $("shape-2d-settings").hidden = is3D();
     $("shape-3d-settings").hidden = !is3D();
     $("shape-hole-field").hidden = selected.type !== "torus";
+    $("shape-dome-field").hidden = selected.type !== "dome";
+    $("shape-size-fields").hidden = selected.type === "arcade";
+    $("shape-arcade-settings").hidden = selected.type !== "arcade";
+    $("shape-column-settings").hidden = selected.type !== "column";
+    $("shape-column-turns-field").hidden = column.style !== "spiral";
     $("shape-angle-settings").hidden = selected.type !== "arc" && selected.type !== "semicircle";
     $("shape-angle-note").hidden = $("shape-angle-settings").hidden;
     $("shape-sweep-field").hidden = selected.type !== "arc";
-    $("shape-fill-field").hidden = selected.type === "arc";
-    $("shape-join-field").hidden = selected.type === "pyramid" || (selected.type !== "arc" && selected.filled);
+    $("shape-fill-field").hidden = selected.type === "arc" || architectural;
+    $("shape-join-field").hidden = architectural || selected.type === "pyramid" || (selected.type !== "arc" && selected.filled);
     $("shape-kind").value = selected.type;
     $("shape-fill").value = String(selected.filled);
+    if (is3D() && selected.type !== "arcade") {
+      const size = selected.type === "column" ? column : selected;
+      for (const axis of ["x", "y", "z"]) $(`shape-${axis}`).value = size[axis];
+    }
+    if (selected.type === "arcade") syncArcRise();
   }
 
   function paintGuide() {
@@ -3113,6 +3369,8 @@ globalThis.BlockassoShapeView = (() => {
 
   function rebuild(centerLine = false) {
     const options = { ...settings[dimension], joinBlocks: joinBlocks.checked };
+    if (options.type === "arcade") Object.assign(options, arcade, { rise: arcRise() });
+    if (options.type === "column") Object.assign(options, column);
     const updated = is3D() ? volumeShape(options) : flatShape(options);
     if (!is3D() && (centerLine || updated.width !== geometry?.width || updated.height !== geometry?.height)) {
       planCamera = { ...initialPlanCamera };
@@ -3179,11 +3437,49 @@ globalThis.BlockassoShapeView = (() => {
   for (const key of ["start", "sweep", "x", "y", "z", "hole"]) {
     $(`shape-${key}`).addEventListener("change", event => {
       const input = event.target;
-      settings[dimension][key] = bounded(input, settings[dimension][key]);
-      input.value = settings[dimension][key];
+      const selected = settings[dimension].type === "column" ? column : settings[dimension];
+      selected[key] = bounded(input, selected[key]);
+      input.value = selected[key];
       rebuild();
     });
   }
+  $("shape-dome-sides").addEventListener("change", event => {
+    settings["3d"].sides = Number(event.target.value);
+    rebuild();
+  });
+  for (const [id, key] of Object.entries(archFields)) {
+    $(`shape-arch-${id}`).addEventListener("change", event => {
+      arcade[key] = bounded(event.target, arcade[key]);
+      event.target.value = arcade[key];
+      syncArcRise();
+      rebuild();
+    });
+  }
+  $("shape-arch-profile").addEventListener("change", event => {
+    arcade.profile = event.target.value;
+    syncArcRise();
+    rebuild();
+  });
+  $("shape-arch-rise").addEventListener("change", event => {
+    if (event.target.readOnly) return;
+    archRises[arcade.profile] = bounded(event.target, arcRise());
+    syncArcRise();
+    rebuild();
+  });
+  $("shape-column-style").addEventListener("change", event => {
+    column.style = event.target.value;
+    $("shape-column-turns-field").hidden = column.style !== "spiral";
+    rebuild();
+  });
+  $("shape-column-turns").addEventListener("change", event => {
+    column.turns = bounded(event.target, column.turns);
+    event.target.value = column.turns;
+    rebuild();
+  });
+  $("shape-column-trim").addEventListener("change", event => {
+    column.trim = event.target.checked;
+    rebuild();
+  });
 
   function setRadius(input) {
     const config = settings["2d"];

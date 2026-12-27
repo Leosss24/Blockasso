@@ -32,6 +32,10 @@ En **2D** puedes construir círculos, semicírculos y arcos ajustando el radio e
 
 En **3D** puedes generar esferas, domos, toros, conos, cilindros y pirámides con dimensiones independientes en X, Y y Z. Arrastra la vista 3D para girar la cámara y usa la rueda o los botones de zoom para acercarte. Pulsa **Restablecer** para recuperar el encuadre inicial. Elige un corte para ver el plano exacto. Los valores Y se cuentan desde la base.
 
+En **Domo**, la base puede ser circular o tener 5, 6, 7, 8, 10 o 12 lados. En **Arcada** puedes repetir hasta diez arcos de medio punto, rebajados, ojivales o de herradura. Ajusta la anchura del hueco, la altura de los pilares, el grosor, el fondo y la separación. Con separación cero, los arcos comparten pilares. La altura de la curva de medio punto se calcula a partir de la anchura.
+
+En **Columna decorativa** puedes elegir entre lisa, estriada, salomónica y cuadrada escalonada, y activar la base y el capitel. El estilo salomónico también admite ajustar las vueltas de la espiral.
+
 La **Guía de colocación** indica los tramos de bloques de la fila o columna elegida. Todas las posiciones empiezan en 1 dentro de la forma.
 
 ## Usar los atajos desde Minecraft

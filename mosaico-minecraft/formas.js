@@ -7,12 +7,19 @@
   const $ = id => document.getElementById(id);
   const names = {
     "2d": { circle: "Círculo", semicircle: "Semicírculo", arc: "Arco" },
-    "3d": { sphere: "Esfera", dome: "Domo", torus: "Toro", cone: "Cono", cylinder: "Cilindro", pyramid: "Pirámide" },
+    "3d": {
+      sphere: "Esfera", dome: "Domo", torus: "Toro", cone: "Cono", cylinder: "Cilindro",
+      pyramid: "Pirámide", arcade: "Arcada", column: "Columna decorativa",
+    },
   };
   const settings = {
     "2d": { type: "circle", radius: 12, start: 0, sweep: 120, filled: false },
-    "3d": { type: "sphere", x: 25, y: 25, z: 25, hole: 40, filled: false },
+    "3d": { type: "sphere", x: 25, y: 25, z: 25, hole: 40, sides: 0, filled: false },
   };
+  const arcade = { profile: "round", span: 13, support: 8, wall: 2, archDepth: 3, archCount: 3, gap: 0 };
+  const archRises = { segmental: 4, pointed: 10, horseshoe: 10 };
+  const column = { style: "smooth", x: 15, y: 30, z: 15, turns: 1, trim: true };
+  const archFields = { span: "span", support: "support", wall: "wall", depth: "archDepth", count: "archCount", gap: "gap" };
   const mosaicPage = $("mosaic-workspace");
   const shapesPage = $("shapes-workspace");
   const modelCanvas = $("shape-isometric");
@@ -54,18 +61,53 @@
     for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset[key] === value));
   }
 
+  function archRiseLimits() {
+    const half = arcade.span / 2;
+    switch (arcade.profile) {
+      case "segmental": return { min: 1, max: Math.max(1, Math.ceil(half) - 1) };
+      case "pointed": return { min: Math.floor(half) + 1, max: 35 };
+      case "horseshoe": return { min: 3, max: 35 };
+      default: return { min: Math.ceil(half), max: Math.ceil(half) };
+    }
+  }
+
+  function arcRise() {
+    const { min, max } = archRiseLimits();
+    return Math.max(min, Math.min(max, archRises[arcade.profile] ?? min));
+  }
+
+  function syncArcRise() {
+    const input = $("shape-arch-rise");
+    const { min, max } = archRiseLimits();
+    input.min = min;
+    input.max = max;
+    input.readOnly = arcade.profile === "round";
+    input.value = arcRise();
+  }
+
   function geometryOptions() {
     const selected = settings[dimension];
+    const architectural = selected.type === "arcade" || selected.type === "column";
     $("shape-2d-settings").hidden = is3D();
     $("shape-3d-settings").hidden = !is3D();
     $("shape-hole-field").hidden = selected.type !== "torus";
+    $("shape-dome-field").hidden = selected.type !== "dome";
+    $("shape-size-fields").hidden = selected.type === "arcade";
+    $("shape-arcade-settings").hidden = selected.type !== "arcade";
+    $("shape-column-settings").hidden = selected.type !== "column";
+    $("shape-column-turns-field").hidden = column.style !== "spiral";
     $("shape-angle-settings").hidden = selected.type !== "arc" && selected.type !== "semicircle";
     $("shape-angle-note").hidden = $("shape-angle-settings").hidden;
     $("shape-sweep-field").hidden = selected.type !== "arc";
-    $("shape-fill-field").hidden = selected.type === "arc";
-    $("shape-join-field").hidden = selected.type === "pyramid" || (selected.type !== "arc" && selected.filled);
+    $("shape-fill-field").hidden = selected.type === "arc" || architectural;
+    $("shape-join-field").hidden = architectural || selected.type === "pyramid" || (selected.type !== "arc" && selected.filled);
     $("shape-kind").value = selected.type;
     $("shape-fill").value = String(selected.filled);
+    if (is3D() && selected.type !== "arcade") {
+      const size = selected.type === "column" ? column : selected;
+      for (const axis of ["x", "y", "z"]) $(`shape-${axis}`).value = size[axis];
+    }
+    if (selected.type === "arcade") syncArcRise();
   }
 
   function paintGuide() {
@@ -145,6 +187,8 @@
 
   function rebuild(centerLine = false) {
     const options = { ...settings[dimension], joinBlocks: joinBlocks.checked };
+    if (options.type === "arcade") Object.assign(options, arcade, { rise: arcRise() });
+    if (options.type === "column") Object.assign(options, column);
     const updated = is3D() ? volumeShape(options) : flatShape(options);
     if (!is3D() && (centerLine || updated.width !== geometry?.width || updated.height !== geometry?.height)) {
       planCamera = { ...initialPlanCamera };
@@ -211,11 +255,49 @@
   for (const key of ["start", "sweep", "x", "y", "z", "hole"]) {
     $(`shape-${key}`).addEventListener("change", event => {
       const input = event.target;
-      settings[dimension][key] = bounded(input, settings[dimension][key]);
-      input.value = settings[dimension][key];
+      const selected = settings[dimension].type === "column" ? column : settings[dimension];
+      selected[key] = bounded(input, selected[key]);
+      input.value = selected[key];
       rebuild();
     });
   }
+  $("shape-dome-sides").addEventListener("change", event => {
+    settings["3d"].sides = Number(event.target.value);
+    rebuild();
+  });
+  for (const [id, key] of Object.entries(archFields)) {
+    $(`shape-arch-${id}`).addEventListener("change", event => {
+      arcade[key] = bounded(event.target, arcade[key]);
+      event.target.value = arcade[key];
+      syncArcRise();
+      rebuild();
+    });
+  }
+  $("shape-arch-profile").addEventListener("change", event => {
+    arcade.profile = event.target.value;
+    syncArcRise();
+    rebuild();
+  });
+  $("shape-arch-rise").addEventListener("change", event => {
+    if (event.target.readOnly) return;
+    archRises[arcade.profile] = bounded(event.target, arcRise());
+    syncArcRise();
+    rebuild();
+  });
+  $("shape-column-style").addEventListener("change", event => {
+    column.style = event.target.value;
+    $("shape-column-turns-field").hidden = column.style !== "spiral";
+    rebuild();
+  });
+  $("shape-column-turns").addEventListener("change", event => {
+    column.turns = bounded(event.target, column.turns);
+    event.target.value = column.turns;
+    rebuild();
+  });
+  $("shape-column-trim").addEventListener("change", event => {
+    column.trim = event.target.checked;
+    rebuild();
+  });
 
   function setRadius(input) {
     const config = settings["2d"];

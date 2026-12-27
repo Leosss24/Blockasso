@@ -105,13 +105,169 @@ globalThis.BlockassoGeometry = (() => {
     return distances;
   }
 
-  function volumeShape({ type, x: width, y: height, z: depth, hole, filled, joinBlocks }) {
+  function polygonProfile(width, depth, sides) {
+    const step = 2 * Math.PI / sides;
+    const start = -Math.PI / 2;
+    const vertices = Array.from({ length: sides }, (_, i) =>
+      [Math.cos(start + step * i), Math.sin(start + step * i)]);
+    const xs = vertices.map(([x]) => x), zs = vertices.map(([, z]) => z);
+    const left = Math.min(...xs), right = Math.max(...xs), near = Math.min(...zs), far = Math.max(...zs);
+    const cellX = (right - left) / width, cellZ = (far - near) / depth;
+    const apothem = Math.cos(step / 2);
+    const sidesWithCellReach = vertices.map((_, i) => {
+      const angle = start + step * (i + .5);
+      const x = Math.cos(angle), z = Math.sin(angle);
+      return { x, z, reach: (Math.abs(x) * cellX + Math.abs(z) * cellZ) / 2 };
+    });
+    const distances = new Float64Array(width * depth);
+    for (let z = 0; z < depth; z++) {
+      const startZ = near + z * cellZ, endZ = startZ + cellZ;
+      const cz = (startZ + endZ) / 2;
+      for (let x = 0; x < width; x++) {
+        const startX = left + x * cellX, endX = startX + cellX;
+        const cx = (startX + endX) / 2;
+        // Find the smallest scaled polygon that overlaps this block's footprint.
+        let radius = Math.max(0, startX / right, endX / left, startZ / far, endZ / near);
+        for (const side of sidesWithCellReach) {
+          radius = Math.max(radius, (side.x * cx + side.z * cz - side.reach) / apothem);
+        }
+        distances[z * width + x] = radius;
+      }
+    }
+    return distances;
+  }
+
+  function volumeData(width, height, depth, data, count) {
+    return {
+      x: width, y: height, z: depth, data, count,
+      has(x, y, z) {
+        return x >= 0 && x < width && y >= 0 && y < height && z >= 0 && z < depth
+          && Boolean(data[(y * depth + z) * width + x]);
+      },
+    };
+  }
+
+  function arcadeVolume({ profile, span, rise, support, wall, archCount, gap, archDepth }) {
+    const archWidth = span + 2 * wall;
+    const height = support + rise + wall;
+    const pitch = gap ? archWidth + gap : span + wall;
+    const width = archWidth + (archCount - 1) * pitch;
+    const half = span / 2;
+    const segmentRadius = (half ** 2 + rise ** 2) / (2 * rise);
+    const pointedOffset = (rise ** 2 - half ** 2) / (2 * half);
+    const horseshoeCenter = Math.floor(rise * .44);
+    const horseshoeRadius = rise - horseshoeCenter;
+    const opening = new Uint8Array(archWidth * height);
+    const openingStarts = new Uint8Array(support + rise);
+    const openingEnds = new Uint8Array(support + rise);
+    const arch = new Uint8Array(opening.length);
+
+    for (let y = 0; y < support + rise; y++) {
+      const aboveSpring = Math.max(0, y - support);
+      let clearHalf = half;
+      switch (profile) {
+        case "segmental":
+          clearHalf = Math.sqrt(Math.max(0, segmentRadius ** 2 - (aboveSpring + segmentRadius - rise) ** 2));
+          break;
+        case "pointed":
+          clearHalf = Math.sqrt(Math.max(0, (half + pointedOffset) ** 2 - aboveSpring ** 2)) - pointedOffset;
+          break;
+        case "horseshoe":
+          clearHalf = half * Math.sqrt(Math.max(0, 1 - ((aboveSpring - horseshoeCenter) / horseshoeRadius) ** 2));
+          break;
+        default: clearHalf = half * Math.sqrt(1 - (aboveSpring / rise) ** 2);
+      }
+      const center = archWidth / 2 - .5;
+      clearHalf = Math.max(.5, clearHalf) + epsilon;
+      const left = Math.max(wall, Math.ceil(center - clearHalf));
+      const right = Math.min(wall + span, Math.floor(center + clearHalf) + 1);
+      openingStarts[y] = left;
+      openingEnds[y] = right;
+      opening.fill(1, y * archWidth + left, y * archWidth + right);
+    }
+
+    // Expand the opening by the wall thickness to build a curved frame around it.
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < archWidth; x++) {
+        const index = y * archWidth + x;
+        if (opening[index]) continue;
+        if (y < support) { arch[index] = 1; continue; }
+        for (let dy = -wall; dy <= wall; dy++) {
+          const row = y + dy;
+          if (row < 0 || row >= support + rise) continue;
+          const reach = Math.floor(Math.sqrt(wall ** 2 - dy ** 2));
+          if (x + reach >= openingStarts[row] && x - reach < openingEnds[row]) {
+            arch[index] = 1;
+            break;
+          }
+        }
+      }
+    }
+
+    const facade = new Uint8Array(width * height);
+    for (let bay = 0; bay < archCount; bay++) {
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < archWidth; x++) {
+          if (arch[y * archWidth + x]) facade[y * width + bay * pitch + x] = 1;
+        }
+      }
+    }
+    const data = new Uint8Array(width * height * archDepth);
+    for (let y = 0; y < height; y++) {
+      const row = facade.subarray(y * width, (y + 1) * width);
+      for (let z = 0; z < archDepth; z++) data.set(row, (y * archDepth + z) * width);
+    }
+    const count = facade.reduce((total, cell) => total + cell, 0) * archDepth;
+    return volumeData(width, height, archDepth, data, count);
+  }
+
+  function columnVolume({ x: width, y: height, z: depth, style, turns, trim }) {
+    const square = style === "stepped";
+    const ribbed = style === "fluted" || style === "spiral";
+    const edges = Array.from({ length: width * depth }, (_, i) => {
+      const x = (2 * (i % width) + 1 - width) / width;
+      const z = (2 * Math.floor(i / width) + 1 - depth) / depth;
+      const nearX = Math.max(0, Math.abs(x) - 1 / width);
+      const nearZ = Math.max(0, Math.abs(z) - 1 / depth);
+      return { radius: square ? Math.max(nearX, nearZ) : Math.hypot(nearX, nearZ), angle: Math.atan2(z, x) };
+    });
+    const band = trim ? Math.min(4, Math.floor(height / 4)) : 0;
+    const data = new Uint8Array(width * height * depth);
+    let count = 0;
+    for (let y = 0; y < height; y++) {
+      const edge = Math.min(y, height - 1 - y);
+      const molding = edge < band;
+      const shaftHeight = Math.max(1, height - 2 * band - 1);
+      const fraction = Math.max(0, Math.min(1, (y - band) / shaftHeight));
+      const radius = molding ? 1 - .2 * edge / band : (band ? .76 : 1) * (1 - .08 * fraction);
+      for (let i = 0; i < edges.length; i++) {
+        const cell = edges[i];
+        let limit = radius;
+        if (ribbed && !molding) {
+          const phase = style === "spiral" ? 2 * Math.PI * turns * fraction : 0;
+          const ribs = style === "spiral" ? 4 : 8;
+          limit *= .88 + .12 * Math.cos(ribs * (cell.angle - phase));
+        }
+        if (cell.radius <= limit + epsilon) {
+          data[y * edges.length + i] = 1;
+          count++;
+        }
+      }
+    }
+    return volumeData(width, height, depth, data, count);
+  }
+
+  function volumeShape(options) {
+    const { type, x: width, y: height, z: depth, hole, sides, filled, joinBlocks } = options;
+    if (type === "arcade") return arcadeVolume(options);
+    if (type === "column") return columnVolume(options);
     const pyramid = type === "pyramid";
     const xAxis = pyramid ? profile(width) : null;
     const zAxis = pyramid ? profile(depth) : null;
     // Keep a connected cap even at the tip of a tall or narrow rounded shape.
     const minCapRadius = Math.max((width % 2) / width, (depth % 2) / depth);
-    const horizontalProfile = pyramid ? null : radialProfile(width, depth, type === "torus" ? hole : undefined);
+    const horizontalProfile = pyramid ? null : type === "dome" && sides ? polygonProfile(width, depth, sides)
+      : radialProfile(width, depth, type === "torus" ? hole : undefined);
 
     const offset = (x, y, z) => (y * depth + z) * width + x;
     const valid = (x, y, z) => x >= 0 && x < width && y >= 0 && y < height && z >= 0 && z < depth;
@@ -157,7 +313,7 @@ globalThis.BlockassoGeometry = (() => {
         }
       }
     }
-    return { x: width, y: height, z: depth, data, count, has: (x, y, z) => valid(x, y, z) && Boolean(data[offset(x, y, z)]) };
+    return volumeData(width, height, depth, data, count);
   }
 
   function slice(volume, axis, layer) {

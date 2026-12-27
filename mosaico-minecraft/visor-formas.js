@@ -38,9 +38,9 @@ globalThis.BlockassoShapeView = (() => {
       if (!layout.width || !layout.height) return;
       ctx = resizeCanvas(canvas, layout.width, layout.height);
     } else {
-      const scale = 20;
-      canvas.width = width * scale;
-      canvas.height = height * scale;
+      const scale = Math.min(20, 4096 / Math.max(width, height), Math.sqrt(4_000_000 / (width * height)));
+      canvas.width = Math.ceil(width * scale);
+      canvas.height = Math.ceil(height * scale);
       canvas.style.setProperty("--plane-aspect", width / height);
       canvas.style.setProperty("--plane-width", `${Math.max(120, width * 27)}px`);
       layout = { width: canvas.width, height: canvas.height, scale, x: 0, y: 0 };
