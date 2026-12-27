@@ -364,6 +364,12 @@ progress::-moz-progress-bar { background: var(--placed); }
 .shape-field, .shape-fields label, .shape-line-controls label { color: var(--muted); font-size: 12px; }
 .shape-fields { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; }
 .shape-fields label { display: grid; gap: 6px; min-width: 0; }
+.shape-join {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: 16px; padding-top: 13px; border-top: 1px solid var(--border);
+  font-size: 13px; font-weight: 610; cursor: pointer;
+}
+.shape-join input { width: 17px; height: 17px; margin: 0; accent-color: var(--placed); cursor: pointer; }
 .shape-field select {
   width: 100%;
   min-width: 0;

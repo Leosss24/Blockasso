@@ -99,6 +99,7 @@ globalThis.BlockassoLanguage = (() => {
     "Medidas en bloques": "Dimensions in blocks", "X · Ancho": "X · Width", "Y · Altura": "Y · Height", "Z · Fondo": "Z · Depth",
     "Abertura del toro (%)": "Torus opening (%)", "Construcción": "Construction",
     Hueca: "Hollow", Maciza: "Solid", Contorno: "Outline", Relleno: "Filled",
+    "Bloques de unión": "Connecting blocks",
     "Guía de colocación": "Placement guide", "Eje del corte": "Slice axis",
     "Y · Capas horizontales": "Y · Horizontal layers", "X · Cortes de ancho": "X · Width slices", "Z · Cortes de fondo": "Z · Depth slices",
     "Capa Y": "Y layer", "Capa {axis}": "{axis} layer", "Corte {axis}": "{axis} slice", "Elegir capa o corte": "Choose a layer or slice",

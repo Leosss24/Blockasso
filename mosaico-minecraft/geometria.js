@@ -2,9 +2,12 @@
 
 globalThis.BlockassoGeometry = (() => {
   const steps3D = [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]];
-  const shellNeighbors = [-1, 0, 1].flatMap(x => [-1, 0, 1].flatMap(y =>
+  // Rounded outlines may meet diagonally. A diagonal gap does not expose a block face.
+  const steps2D = steps3D.filter(([, y]) => y === 0).map(([x, , z]) => [x, z]);
+  // Closing edge gaps connects adjacent steps along block faces.
+  const joinedSteps3D = [-1, 0, 1].flatMap(x => [-1, 0, 1].flatMap(y =>
     [-1, 0, 1].filter(z => (x || y || z) && !(x && y && z)).map(z => [x, y, z])));
-  const steps2D = shellNeighbors.filter(([, y]) => y === 0).map(([x, , z]) => [x, z]);
+  const joinedSteps2D = joinedSteps3D.filter(([, y]) => y === 0).map(([x, , z]) => [x, z]);
   const epsilon = 1e-9;
   const modulo = (value, limit) => ((value % limit) + limit) % limit;
 
@@ -23,7 +26,7 @@ globalThis.BlockassoGeometry = (() => {
     return (first <= sweep + epsilon && last >= -epsilon) || last >= 360 - epsilon;
   }
 
-  function flatShape({ type, radius, start, sweep, filled }) {
+  function flatShape({ type, radius, start, sweep, filled, joinBlocks }) {
     const size = radius * 2 + 1;
     const profile = radialProfile(size, size);
     const disk = (x, y) => Math.abs(x) <= radius && Math.abs(y) <= radius
@@ -33,6 +36,7 @@ globalThis.BlockassoGeometry = (() => {
     const reach = (Math.abs(sin) + Math.abs(cos)) / 2;
     const half = (x, y) => disk(x, y) && x * sin + y * cos <= reach + epsilon;
     const inside = type === "semicircle" ? half : disk;
+    const neighbors = joinBlocks ? joinedSteps2D : steps2D;
     const points = [];
     let nearest;
     let distance = Infinity;
@@ -40,7 +44,7 @@ globalThis.BlockassoGeometry = (() => {
     for (let y = -radius; y <= radius; y++) {
       for (let x = -radius; x <= radius; x++) {
         if (!inside(x, y)) continue;
-        const boundary = steps2D.some(([dx, dy]) => !inside(x + dx, y + dy));
+        const boundary = neighbors.some(([dx, dy]) => !inside(x + dx, y + dy));
         if (type === "arc") {
           if (!boundary) continue;
           const error = Math.abs(modulo(heading(x, y) - start - sweep / 2 + 180, 360) - 180);
@@ -97,7 +101,7 @@ globalThis.BlockassoGeometry = (() => {
     return distances;
   }
 
-  function volumeShape({ type, x: width, y: height, z: depth, hole, filled }) {
+  function volumeShape({ type, x: width, y: height, z: depth, hole, filled, joinBlocks }) {
     const pyramid = type === "pyramid";
     const xAxis = pyramid ? profile(width) : null;
     const zAxis = pyramid ? profile(depth) : null;
@@ -133,8 +137,7 @@ globalThis.BlockassoGeometry = (() => {
       data = new Uint8Array(solid.length);
       count = 0;
       const openBase = ["dome", "cone", "pyramid", "cylinder"].includes(type);
-      // Retain edge blocks so the hollow walls meet along faces.
-      const neighbors = pyramid ? steps3D : shellNeighbors;
+      const neighbors = joinBlocks && !pyramid ? joinedSteps3D : steps3D;
       for (let y = 0; y < height; y++) {
         for (let z = 0; z < depth; z++) {
           for (let x = 0; x < width; x++) {

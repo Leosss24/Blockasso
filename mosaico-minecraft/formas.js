@@ -16,6 +16,7 @@
   const mosaicPage = $("mosaic-workspace");
   const shapesPage = $("shapes-workspace");
   const modelCanvas = $("shape-isometric");
+  const joinBlocks = $("shape-join-blocks");
   const initialCamera = { yaw: Math.PI / 4, pitch: Math.PI / 6, zoom: 1, offsetX: 0, offsetY: 0 };
   const pitchLimit = 85 * Math.PI / 180;
   const minZoom = .5, maxZoom = 5;
@@ -57,6 +58,7 @@
     $("shape-angle-note").hidden = $("shape-angle-settings").hidden;
     $("shape-sweep-field").hidden = selected.type !== "arc";
     $("shape-fill-field").hidden = selected.type === "arc";
+    $("shape-join-field").hidden = selected.type === "pyramid" || (selected.type !== "arc" && selected.filled);
     $("shape-kind").value = selected.type;
     $("shape-fill").value = String(selected.filled);
   }
@@ -130,7 +132,8 @@
   }
 
   function rebuild(centerLine = false) {
-    geometry = is3D() ? volumeShape(settings[dimension]) : flatShape(settings[dimension]);
+    const options = { ...settings[dimension], joinBlocks: joinBlocks.checked };
+    geometry = is3D() ? volumeShape(options) : flatShape(options);
     updatePlane(centerLine);
   }
 
@@ -185,8 +188,10 @@
   });
   $("shape-fill").addEventListener("change", event => {
     settings[dimension].filled = event.target.value === "true";
+    geometryOptions();
     rebuild();
   });
+  joinBlocks.addEventListener("change", () => rebuild());
   for (const key of ["start", "sweep", "x", "y", "z", "hole"]) {
     $(`shape-${key}`).addEventListener("change", event => {
       const input = event.target;

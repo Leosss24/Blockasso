@@ -372,6 +372,12 @@ progress::-moz-progress-bar { background: var(--placed); }
 .shape-field, .shape-fields label, .shape-line-controls label { color: var(--muted); font-size: 12px; }
 .shape-fields { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; }
 .shape-fields label { display: grid; gap: 6px; min-width: 0; }
+.shape-join {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: 16px; padding-top: 13px; border-top: 1px solid var(--border);
+  font-size: 13px; font-weight: 610; cursor: pointer;
+}
+.shape-join input { width: 17px; height: 17px; margin: 0; accent-color: var(--placed); cursor: pointer; }
 .shape-field select {
   width: 100%;
   min-width: 0;
@@ -741,6 +747,10 @@ progress::-moz-progress-bar { background: var(--placed); }
           <label class="shape-field" id="shape-fill-field" for="shape-fill">Construcción
             <select id="shape-fill"></select>
           </label>
+          <label class="shape-join" id="shape-join-field">
+            <span>Bloques de unión</span>
+            <input id="shape-join-blocks" type="checkbox" autocomplete="off">
+          </label>
         </section>
 
         <section class="panel shape-guide" aria-labelledby="shape-guide-title">
@@ -879,6 +889,7 @@ globalThis.BlockassoLanguage = (() => {
     "Medidas en bloques": "Dimensions in blocks", "X · Ancho": "X · Width", "Y · Altura": "Y · Height", "Z · Fondo": "Z · Depth",
     "Abertura del toro (%)": "Torus opening (%)", "Construcción": "Construction",
     Hueca: "Hollow", Maciza: "Solid", Contorno: "Outline", Relleno: "Filled",
+    "Bloques de unión": "Connecting blocks",
     "Guía de colocación": "Placement guide", "Eje del corte": "Slice axis",
     "Y · Capas horizontales": "Y · Horizontal layers", "X · Cortes de ancho": "X · Width slices", "Z · Cortes de fondo": "Z · Depth slices",
     "Capa Y": "Y layer", "Capa {axis}": "{axis} layer", "Corte {axis}": "{axis} slice", "Elegir capa o corte": "Choose a layer or slice",
@@ -2520,9 +2531,12 @@ window.MosaicNBT = (() => {
 
 globalThis.BlockassoGeometry = (() => {
   const steps3D = [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]];
-  const shellNeighbors = [-1, 0, 1].flatMap(x => [-1, 0, 1].flatMap(y =>
+  // Rounded outlines may meet diagonally. A diagonal gap does not expose a block face.
+  const steps2D = steps3D.filter(([, y]) => y === 0).map(([x, , z]) => [x, z]);
+  // Closing edge gaps connects adjacent steps along block faces.
+  const joinedSteps3D = [-1, 0, 1].flatMap(x => [-1, 0, 1].flatMap(y =>
     [-1, 0, 1].filter(z => (x || y || z) && !(x && y && z)).map(z => [x, y, z])));
-  const steps2D = shellNeighbors.filter(([, y]) => y === 0).map(([x, , z]) => [x, z]);
+  const joinedSteps2D = joinedSteps3D.filter(([, y]) => y === 0).map(([x, , z]) => [x, z]);
   const epsilon = 1e-9;
   const modulo = (value, limit) => ((value % limit) + limit) % limit;
 
@@ -2541,7 +2555,7 @@ globalThis.BlockassoGeometry = (() => {
     return (first <= sweep + epsilon && last >= -epsilon) || last >= 360 - epsilon;
   }
 
-  function flatShape({ type, radius, start, sweep, filled }) {
+  function flatShape({ type, radius, start, sweep, filled, joinBlocks }) {
     const size = radius * 2 + 1;
     const profile = radialProfile(size, size);
     const disk = (x, y) => Math.abs(x) <= radius && Math.abs(y) <= radius
@@ -2551,6 +2565,7 @@ globalThis.BlockassoGeometry = (() => {
     const reach = (Math.abs(sin) + Math.abs(cos)) / 2;
     const half = (x, y) => disk(x, y) && x * sin + y * cos <= reach + epsilon;
     const inside = type === "semicircle" ? half : disk;
+    const neighbors = joinBlocks ? joinedSteps2D : steps2D;
     const points = [];
     let nearest;
     let distance = Infinity;
@@ -2558,7 +2573,7 @@ globalThis.BlockassoGeometry = (() => {
     for (let y = -radius; y <= radius; y++) {
       for (let x = -radius; x <= radius; x++) {
         if (!inside(x, y)) continue;
-        const boundary = steps2D.some(([dx, dy]) => !inside(x + dx, y + dy));
+        const boundary = neighbors.some(([dx, dy]) => !inside(x + dx, y + dy));
         if (type === "arc") {
           if (!boundary) continue;
           const error = Math.abs(modulo(heading(x, y) - start - sweep / 2 + 180, 360) - 180);
@@ -2615,7 +2630,7 @@ globalThis.BlockassoGeometry = (() => {
     return distances;
   }
 
-  function volumeShape({ type, x: width, y: height, z: depth, hole, filled }) {
+  function volumeShape({ type, x: width, y: height, z: depth, hole, filled, joinBlocks }) {
     const pyramid = type === "pyramid";
     const xAxis = pyramid ? profile(width) : null;
     const zAxis = pyramid ? profile(depth) : null;
@@ -2651,8 +2666,7 @@ globalThis.BlockassoGeometry = (() => {
       data = new Uint8Array(solid.length);
       count = 0;
       const openBase = ["dome", "cone", "pyramid", "cylinder"].includes(type);
-      // Retain edge blocks so the hollow walls meet along faces.
-      const neighbors = pyramid ? steps3D : shellNeighbors;
+      const neighbors = joinBlocks && !pyramid ? joinedSteps3D : steps3D;
       for (let y = 0; y < height; y++) {
         for (let z = 0; z < depth; z++) {
           for (let x = 0; x < width; x++) {
@@ -2879,6 +2893,7 @@ globalThis.BlockassoShapeView = (() => {
   const mosaicPage = $("mosaic-workspace");
   const shapesPage = $("shapes-workspace");
   const modelCanvas = $("shape-isometric");
+  const joinBlocks = $("shape-join-blocks");
   const initialCamera = { yaw: Math.PI / 4, pitch: Math.PI / 6, zoom: 1, offsetX: 0, offsetY: 0 };
   const pitchLimit = 85 * Math.PI / 180;
   const minZoom = .5, maxZoom = 5;
@@ -2920,6 +2935,7 @@ globalThis.BlockassoShapeView = (() => {
     $("shape-angle-note").hidden = $("shape-angle-settings").hidden;
     $("shape-sweep-field").hidden = selected.type !== "arc";
     $("shape-fill-field").hidden = selected.type === "arc";
+    $("shape-join-field").hidden = selected.type === "pyramid" || (selected.type !== "arc" && selected.filled);
     $("shape-kind").value = selected.type;
     $("shape-fill").value = String(selected.filled);
   }
@@ -2993,7 +3009,8 @@ globalThis.BlockassoShapeView = (() => {
   }
 
   function rebuild(centerLine = false) {
-    geometry = is3D() ? volumeShape(settings[dimension]) : flatShape(settings[dimension]);
+    const options = { ...settings[dimension], joinBlocks: joinBlocks.checked };
+    geometry = is3D() ? volumeShape(options) : flatShape(options);
     updatePlane(centerLine);
   }
 
@@ -3048,8 +3065,10 @@ globalThis.BlockassoShapeView = (() => {
   });
   $("shape-fill").addEventListener("change", event => {
     settings[dimension].filled = event.target.value === "true";
+    geometryOptions();
     rebuild();
   });
+  joinBlocks.addEventListener("change", () => rebuild());
   for (const key of ["start", "sweep", "x", "y", "z", "hole"]) {
     $(`shape-${key}`).addEventListener("change", event => {
       const input = event.target;
