@@ -305,37 +305,72 @@ globalThis.BlockassoGeometry = (() => {
     return volumeData(width, height, archDepth, data, count);
   }
 
-  function columnVolume({ x, y, z, style, turns, trim, useParts }) {
+  function columnVolume({ x, y, z, style, turns, trim, useParts, base = "auto", capital = "auto" }) {
     const resolution = useParts ? 2 : 1;
     const width = x * resolution, height = y * resolution, depth = z * resolution;
-    const square = style === "stepped";
+    const shaft = style === "stepped" ? "square" : style === "octagonal" || style === "bracketed" ? "octagon" : "round";
     const ribbed = style === "fluted" || style === "spiral";
     const edges = Array.from({ length: width * depth }, (_, i) => {
       const x = (2 * (i % width) + 1 - width) / width;
       const z = (2 * Math.floor(i / width) + 1 - depth) / depth;
       const nearX = Math.max(0, Math.abs(x) - 1 / width);
       const nearZ = Math.max(0, Math.abs(z) - 1 / depth);
-      return { radius: square ? Math.max(nearX, nearZ) : Math.hypot(nearX, nearZ), angle: Math.atan2(z, x) };
+      const square = Math.max(nearX, nearZ);
+      return {
+        square, round: Math.hypot(nearX, nearZ),
+        octagon: Math.max(square, (nearX + nearZ) / Math.SQRT2),
+        cross: Math.min(Math.max(nearX, nearZ / .58), Math.max(nearX / .58, nearZ)),
+        angle: Math.atan2(z, x),
+      };
     });
-    const band = trim ? Math.min(4, Math.floor(y / 4)) * resolution : 0;
+    const basePresets = { octagonal: "beveled", banded: "plinth", bracketed: "plinth" };
+    const capitalPresets = { octagonal: "abacus", banded: "bell", bracketed: "brackets" };
+    const foot = base === "auto" ? basePresets[style] ?? "matching" : base;
+    const top = capital === "auto" ? capitalPresets[style] ?? "matching" : capital;
+    const originalBand = Math.min(4, Math.floor(y / 4)) * resolution;
+    const bandFor = end => !trim || end === "none" ? 0
+      : end === "matching" ? originalBand : Math.max(resolution, originalBand);
+    const footBand = bandFor(foot), topBand = bandFor(top);
+    const shaftHeight = Math.max(1, height - footBand - topBand - 1);
     const data = new Uint8Array(width * height * depth);
     let count = 0;
-    for (let y = 0; y < height; y++) {
-      const edge = Math.min(y, height - 1 - y);
-      const molding = edge < band;
-      const shaftHeight = Math.max(1, height - 2 * band - 1);
-      const fraction = Math.max(0, Math.min(1, (y - band) / shaftHeight));
-      const radius = molding ? 1 - .2 * edge / band : (band ? .76 : 1) * (1 - .08 * fraction);
+    for (let level = 0; level < height; level++) {
+      const atBase = level < footBand;
+      const fromTop = height - 1 - level;
+      const atTop = fromTop < topBand;
+      const molding = atBase || atTop;
+      const fraction = Math.max(0, Math.min(1, (level - footBand) / shaftHeight));
+      let radius = (footBand || topBand ? .76 : 1) * (1 - .08 * fraction);
+      let section = shaft;
+      if (molding) {
+        const preset = atBase ? foot : top;
+        const edge = atBase ? level / footBand : fromTop / topBand;
+        radius = 1 - .2 * edge;
+        if (preset === "plinth" || preset === "abacus") {
+          section = "square";
+          radius = edge < .4 ? 1 : .82;
+        } else if (preset === "beveled") {
+          section = "octagon";
+        } else if (preset === "bell") {
+          section = "round";
+          radius = .75 + .25 * (1 - edge) ** 2;
+        } else if (preset === "brackets") {
+          section = edge < .35 ? "square" : "cross";
+          radius = 1 - .16 * edge;
+        }
+      } else if (style === "banded" && (fraction < .2 || fraction > .8)) {
+        radius = Math.min(1, radius + .14);
+      }
+      const phase = style === "spiral" ? 2 * Math.PI * turns * fraction : 0;
+      const ribs = style === "spiral" ? 4 : 8;
       for (let i = 0; i < edges.length; i++) {
         const cell = edges[i];
         let limit = radius;
         if (ribbed && !molding) {
-          const phase = style === "spiral" ? 2 * Math.PI * turns * fraction : 0;
-          const ribs = style === "spiral" ? 4 : 8;
           limit *= .88 + .12 * Math.cos(ribs * (cell.angle - phase));
         }
-        if (cell.radius <= limit + epsilon) {
-          data[y * edges.length + i] = 1;
+        if (cell[section] <= limit + epsilon) {
+          data[level * edges.length + i] = 1;
           count++;
         }
       }
@@ -346,12 +381,34 @@ globalThis.BlockassoGeometry = (() => {
     return volumeData(width, height, depth, data, count);
   }
 
+  function dishProfile(width, height, depth, { size = 44, cutDepth = 35, direction = [0, .35, Math.sqrt(1 - .35 ** 2)] }) {
+    const normal = Math.hypot(...direction);
+    const [nx, ny, nz] = direction.map(value => value / normal);
+    const radiusSquared = (size / 100) ** 2;
+    const drop = cutDepth / 100;
+    const reach = Math.abs(nx) / width + Math.abs(ny) / height + Math.abs(nz) / depth;
+
+    return (x, y, z) => {
+      const px = (2 * x + 1 - width) / width;
+      const py = (2 * y + 1 - height) / height;
+      const pz = (2 * z + 1 - depth) / depth;
+      const along = px * nx + py * ny + pz * nz;
+      if (along <= 0) return false;
+      const radialSquared = Math.max(0, px * px + py * py + pz * pz - along * along);
+      if (radialSquared >= radiusSquared) return false;
+      // Recess successive rows toward the center while keeping the rim on the sphere.
+      const surface = Math.sqrt(1 - radialSquared);
+      const floor = surface - drop * (1 - radialSquared / radiusSquared);
+      return along + reach > floor + epsilon;
+    };
+  }
+
   function volumeShape(options) {
-    const { type, x: width, y: height, z: depth, hole, sides, filled, joinBlocks, deathStar } = options;
+    const { type, x: width, y: height, z: depth, hole, sides, filled, joinBlocks, deathStar, dish } = options;
     if (type === "arcade") return arcadeVolume(options);
     if (type === "column") return columnVolume(options);
     const pyramid = type === "pyramid";
-    const dish = type === "sphere" && deathStar;
+    const cut = type === "sphere" && deathStar ? dishProfile(width, height, depth, dish ?? {}) : null;
     const xAxis = pyramid ? profile(width) : null;
     const zAxis = pyramid ? profile(depth) : null;
     // Keep a connected cap even at the tip of a tall or narrow rounded shape.
@@ -362,12 +419,11 @@ globalThis.BlockassoGeometry = (() => {
     const offset = (x, y, z) => (y * depth + z) * width + x;
     const valid = (x, y, z) => x >= 0 && x < width && y >= 0 && y < height && z >= 0 && z < depth;
     const solid = new Uint8Array(width * height * depth);
-    const recess = dish ? new Uint8Array(solid.length) : null;
+    const recess = cut ? new Uint8Array(solid.length) : null;
     let count = 0;
     for (let y = 0; y < height; y++) {
       const elevation = y / (height - 1);
       const fromMiddle = Math.abs(2 * y + 1 - height);
-      const dishY = (2 * y + 1 - height) / height - .42;
       let radius = 1;
       switch (type) {
         case "sphere": radius = Math.max(minCapRadius, Math.sqrt(1 - (Math.max(0, fromMiddle - 1) / height) ** 2)); break;
@@ -376,14 +432,11 @@ globalThis.BlockassoGeometry = (() => {
         case "torus": radius = Math.sqrt(1 - (fromMiddle <= 1 ? 0 : fromMiddle / height) ** 2); break;
       }
       for (let z = 0; z < depth; z++) {
-        const dishZ = Math.max(0, Math.abs((2 * z + 1 - depth) / depth - 1.2) - 1 / depth);
-        const dishBand = .55 ** 2 - dishY ** 2 - dishZ ** 2;
         for (let x = 0; x < width; x++) {
           const inside = pyramid ? Math.max(xAxis[x], zAxis[z]) <= 1 - elevation + epsilon
             : horizontalProfile[z * width + x] <= radius + epsilon;
           if (!inside) continue;
-          // A sphere centered beyond the front surface cuts a curved bowl.
-          if (recess && ((2 * x + 1 - width) / width) ** 2 < dishBand) {
+          if (cut?.(x, y, z)) {
             recess[offset(x, y, z)] = 1;
             continue;
           }

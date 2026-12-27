@@ -130,6 +130,8 @@ globalThis.BlockassoShapeView = (() => {
     const direction = corner & side ? 1 : -1;
     return [side === 1 ? direction : 0, side === 2 ? direction : 0, side === 4 ? direction : 0];
   }));
+  // Side textures run horizontally and downwards. Top and bottom use X and Z.
+  const tileCorners = [[2, 6, 0], [3, 7, 1], [0, 1, 4], [2, 3, 6], [2, 3, 0], [6, 7, 4]];
 
   function renderVolume(volume) {
     if (!volume.parts) return volume;
@@ -221,39 +223,77 @@ globalThis.BlockassoShapeView = (() => {
     return surface.orders.get(key);
   }
 
-  function orbit(canvas, volume, camera, axis, layer) {
+  function orbitProjection(width, height, model, camera) {
+    const sinYaw = Math.sin(camera.yaw), cosYaw = Math.cos(camera.yaw);
+    const sinPitch = Math.sin(camera.pitch), cosPitch = Math.cos(camera.pitch);
+    const scale = camera.zoom * Math.min(width * .94 / Math.hypot(model.x, model.z),
+      height * .92 / Math.hypot(model.x, model.y, model.z));
+    return {
+      scale,
+      right: [cosYaw, 0, -sinYaw],
+      down: [sinYaw * sinPitch, -cosPitch, cosYaw * sinPitch],
+      front: [sinYaw * cosPitch, sinPitch, cosYaw * cosPitch],
+      centerX: width * (.5 + camera.offsetX),
+      centerY: height * (.5 + camera.offsetY),
+    };
+  }
+
+  function pickSphereDirection(canvas, volume, camera, x, y) {
+    const projection = orbitProjection(canvas.clientWidth, canvas.clientHeight, volume, camera);
+    if (!projection.scale) return null;
+    const right = (x - projection.centerX) / projection.scale;
+    const down = (y - projection.centerY) / projection.scale;
+    const radii = [volume.x / 2, volume.y / 2, volume.z / 2];
+    const origin = radii.map((radius, i) => (right * projection.right[i] + down * projection.down[i]) / radius);
+    const ray = radii.map((radius, i) => projection.front[i] / radius);
+    const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
+    const a = dot(ray, ray), b = dot(origin, ray);
+    const discriminant = b * b - a * (dot(origin, origin) - 1);
+    if (discriminant < 0) return null;
+    const near = (-b + Math.sqrt(discriminant)) / a;
+    return origin.map((value, i) => value + near * ray[i]);
+  }
+
+  function orbit(canvas, volume, camera, axis, layer, material) {
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (!width || !height) return;
     const ctx = resizeCanvas(canvas, width, height);
     const subdivision = volume.parts ? 2 : 1;
     const model = renderVolume(volume);
-
-    const sinYaw = Math.sin(camera.yaw), cosYaw = Math.cos(camera.yaw);
-    const sinPitch = Math.sin(camera.pitch), cosPitch = Math.cos(camera.pitch);
-    const scale = camera.zoom * Math.min(width * .94 / Math.hypot(model.x, model.z),
-      height * .92 / Math.hypot(model.x, model.y, model.z));
-    const alongX = cosYaw * scale, alongZ = -sinYaw * scale;
-    const downX = sinYaw * sinPitch * scale, downY = -cosPitch * scale, downZ = cosYaw * sinPitch * scale;
-    const startX = width * (.5 + camera.offsetX) - (model.x * alongX + model.z * alongZ) / 2;
-    const startY = height * (.5 + camera.offsetY) - (model.x * downX + model.y * downY + model.z * downZ) / 2;
+    const { scale, right, down, front: facing, centerX, centerY } = orbitProjection(width, height, model, camera);
+    const alongX = right[0] * scale, alongZ = right[2] * scale;
+    const [downX, downY, downZ] = down.map(value => value * scale);
+    const startX = centerX - (model.x * alongX + model.z * alongZ) / 2;
+    const startY = centerY - (model.x * downX + model.y * downY + model.z * downZ) / 2;
     const corners = Array.from({ length: 8 }, (_, corner) => {
       const x = corner & 1, y = (corner >> 1) & 1, z = corner >> 2;
       return [x * alongX + z * alongZ, x * downX + y * downY + z * downZ];
     });
-    const facing = [sinYaw, sinPitch, cosYaw];
     const visible = facing.flatMap((normal, index) => Math.abs(normal) < 1e-8 ? [] : [index * 2 + Number(normal > 0)]);
     const light = document.documentElement.dataset.theme === "light";
     const base = light ? ["#5d997c", "#326a51", "#47856a"] : ["#8bc5a2", "#468066", "#629e80"];
     const selected = light ? ["#eac56c", "#ad7634", "#c89043"] : ["#f1ce7b", "#af793e", "#d4a557"];
     const shadow = light ? ["#487761", "#274e40", "#356650"] : ["#598e76", "#2d5747", "#3b7059"];
-    const palette = [...base, ...selected, ...shadow];
+    const palette = material ? [...material.colors.slice(0, 3), ...selected, ...material.colors.slice(3)]
+      : [...base, ...selected, ...shadow];
     ctx.strokeStyle = light ? "#16352c50" : "#101c18a0";
     ctx.lineWidth = Math.min(.7, scale * subdivision * .14);
+    ctx.imageSmoothingEnabled = false;
+    const pixelX = canvas.width / width, pixelY = canvas.height / height;
+    const textureSize = BlockassoMaterials.size / subdivision;
+    const textures = material && scale * subdivision >= 8 ? tileCorners.map(([a, b, d]) => {
+      const [x, y] = corners[a];
+      const [ux, uy] = [corners[b][0] - x, corners[b][1] - y];
+      const [vx, vy] = [corners[d][0] - x, corners[d][1] - y];
+      if (Math.abs(ux * vy - uy * vx) * subdivision ** 2 < 40) return null;
+      return { x, y, ux: ux * pixelX, uy: uy * pixelY, vx: vx * pixelX, vy: vy * pixelY };
+    }) : [];
 
     // Voxels on the same depth diagonal cannot occlude one another, so draw them together.
     for (const group of depthGroups(model, facing)) {
       const paths = [];
       const strokes = [];
+      const tiles = [];
       for (const { x, y, z, mask, edges, recessed } of group) {
         const px = startX + x * alongX + z * alongZ;
         const py = startY + x * downX + y * downY + z * downZ;
@@ -270,6 +310,13 @@ globalThis.BlockassoShapeView = (() => {
           path.lineTo(px + corners[c][0], py + corners[c][1]);
           path.lineTo(px + corners[d][0], py + corners[d][1]);
           path.closePath();
+          const texture = textures[face];
+          if (texture && !highlight) {
+            const horizontal = face === 2 || face === 3;
+            const u = (face < 2 ? z : x) % subdivision;
+            const v = horizontal ? z % subdivision : subdivision - 1 - y % subdivision;
+            tiles.push({ texture, px, py, u, v, image: material.tiles[shade < 6 ? shade : shade - 3] });
+          }
           if (edges?.[face]) {
             const stroke = strokes[shade] ??= new Path2D();
             const faceCorners = cubeFaces[face];
@@ -286,11 +333,19 @@ globalThis.BlockassoShapeView = (() => {
       paths.forEach((path, shade) => {
         ctx.fillStyle = palette[shade];
         ctx.fill(path);
+      });
+      for (const { texture, px, py, u, v, image } of tiles) {
+        ctx.setTransform(texture.ux, texture.uy, texture.vx, texture.vy,
+          (px + texture.x) * pixelX, (py + texture.y) * pixelY);
+        ctx.drawImage(image, u * textureSize, v * textureSize, textureSize, textureSize, 0, 0, 1, 1);
+      }
+      if (tiles.length) ctx.setTransform(pixelX, 0, 0, pixelY, 0, 0);
+      paths.forEach((path, shade) => {
         if (subdivision === 1) ctx.stroke(path);
         else if (strokes[shade]) ctx.stroke(strokes[shade]);
       });
     }
   }
 
-  return { grid, orbit, planeLayout };
+  return { grid, orbit, planeLayout, pickSphereDirection };
 })();

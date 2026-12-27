@@ -34,11 +34,13 @@ En **3D** puedes generar esferas, domos, toros, conos, cilindros y pirámides co
 
 En **Domo**, la base puede ser circular o tener 5, 6, 7, 8, 10 o 12 lados. En **Arcada** puedes repetir hasta diez arcos de medio punto, rebajados, ojivales o de herradura. Ajusta la anchura del hueco, la altura de los pilares, el grosor, el fondo y la separación. Con separación cero, los arcos comparten pilares. La altura de la curva de medio punto se calcula a partir de la anchura.
 
-En **Columna decorativa** puedes elegir entre lisa, estriada, salomónica y cuadrada escalonada, y activar la base y el capitel. El estilo salomónico también admite ajustar las vueltas de la espiral.
+En **Columna decorativa** puedes elegir entre lisa, estriada, salomónica, cuadrada escalonada, octogonal, anillada y con ménsulas. Selecciona la base y el capitel por separado. El estilo salomónico también admite ajustar las vueltas de la espiral.
 
 Las arcadas y columnas decorativas usan escaleras y losas para ajustar los perfiles a medio bloque. La guía indica si una losa va arriba o abajo y hacia dónde mira la cara entera de cada escalera. En **Usar escaleras y losas** puedes volver al diseño con bloques enteros.
 
-En **Esfera**, la opción **Estrella de la Muerte** añade un rebaje circular a un lateral.
+En **Esfera**, la opción **Estrella de la Muerte** añade un rebaje circular. Ajusta el tamaño sobre el diámetro y la profundidad sobre el radio. Pulsa **Colocar hueco**, gira la esfera y haz clic donde quieras centrarlo.
+
+El selector **Material** cambia el acabado del visor 3D con texturas pixeladas originales. En el plano, los colores permiten distinguir las piezas de construcción.
 
 La **Guía de colocación** indica los tramos de bloques de la fila o columna elegida. Todas las posiciones empiezan en 1 dentro de la forma.
 

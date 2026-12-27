@@ -14,6 +14,7 @@
   <script defer src="atajos.js"></script>
   <script defer src="tema.js"></script>
   <script defer src="geometria.js"></script>
+  <script defer src="materiales.js"></script>
   <script defer src="visor-formas.js"></script>
   <script defer src="formas.js"></script>
 </head>
@@ -323,6 +324,14 @@
               <span>Estrella de la Muerte</span>
               <input id="shape-death-star" type="checkbox" autocomplete="off">
             </label>
+            <div id="shape-dish-settings" hidden>
+              <div class="shape-fields architecture-fields">
+                <label for="shape-dish-size">Hueco (% del diámetro)<input id="shape-dish-size" type="number" min="15" max="75" value="44"></label>
+                <label for="shape-dish-depth">Profundidad (% del radio)<input id="shape-dish-depth" type="number" min="10" max="80" value="35"></label>
+              </div>
+              <button id="shape-dish-place" class="button neutral shape-dish-place" type="button" aria-pressed="false" aria-describedby="shape-dish-note">Colocar hueco</button>
+              <p class="shape-note" id="shape-dish-note">Gira la esfera y pulsa el punto donde quieres centrar el hueco.</p>
+            </div>
             <label class="shape-field" id="shape-dome-field" for="shape-dome-sides" hidden>Base de la cúpula
               <select id="shape-dome-sides">
                 <option value="0">Circular</option>
@@ -361,6 +370,9 @@
                   <option value="fluted">Estriada</option>
                   <option value="spiral">Salomónica</option>
                   <option value="stepped">Cuadrada escalonada</option>
+                  <option value="octagonal">Octogonal</option>
+                  <option value="banded">Anillada</option>
+                  <option value="bracketed">Con ménsulas</option>
                 </select>
               </label>
               <label class="shape-field" id="shape-column-turns-field" for="shape-column-turns" hidden>Vueltas de la espiral
@@ -370,10 +382,46 @@
                 <span>Base y capitel</span>
                 <input id="shape-column-trim" type="checkbox" checked>
               </label>
+              <div id="shape-column-trims" class="shape-fields architecture-fields">
+                <label for="shape-column-base">Base
+                  <select id="shape-column-base">
+                    <option value="auto">Según el estilo</option>
+                    <option value="matching">Del mismo perfil</option>
+                    <option value="plinth">Plinto cuadrado</option>
+                    <option value="beveled">Biselada</option>
+                    <option value="none">Sin base</option>
+                  </select>
+                </label>
+                <label for="shape-column-capital">Capitel
+                  <select id="shape-column-capital">
+                    <option value="auto">Según el estilo</option>
+                    <option value="matching">Del mismo perfil</option>
+                    <option value="abacus">Ábaco cuadrado</option>
+                    <option value="bell">Acampanado</option>
+                    <option value="brackets">Con ménsulas</option>
+                    <option value="none">Sin capitel</option>
+                  </select>
+                </label>
+              </div>
             </div>
             <label class="shape-join" id="shape-parts-field" hidden>
               <span>Usar escaleras y losas</span>
               <input id="shape-use-parts" type="checkbox" checked>
+            </label>
+            <label class="shape-field" for="shape-material">Material
+              <span class="shape-material-field">
+                <canvas width="16" height="16" id="shape-material-swatch" aria-hidden="true"></canvas>
+                <select id="shape-material">
+                  <option value="neutral">Vista neutra</option>
+                  <option value="stone">Piedra</option>
+                  <option value="masonry">Ladrillos de piedra</option>
+                  <option value="quartz">Cuarzo</option>
+                  <option value="sandstone">Arenisca</option>
+                  <option value="oak">Tablones de roble</option>
+                  <option value="brick">Ladrillos</option>
+                  <option value="slate">Pizarra profunda</option>
+                </select>
+              </span>
             </label>
           </div>
           <label class="shape-field" id="shape-fill-field" for="shape-fill">Construcción

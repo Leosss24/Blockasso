@@ -2,7 +2,7 @@
 
 (() => {
   const { flatShape, volumeShape, slice, lineRuns, blockParts } = BlockassoGeometry;
-  const { grid, orbit, planeLayout } = BlockassoShapeView;
+  const { grid, orbit, planeLayout, pickSphereDirection } = BlockassoShapeView;
   const { t, number, percent } = BlockassoLanguage;
   const $ = id => document.getElementById(id);
   const names = {
@@ -18,7 +18,8 @@
   };
   const arcade = { profile: "round", span: 13, support: 8, wall: 2, archDepth: 3, archCount: 3, gap: 0 };
   const archRises = { segmental: 4, pointed: 10, horseshoe: 10 };
-  const column = { style: "smooth", x: 15, y: 30, z: 15, turns: 1, trim: true };
+  const column = { style: "smooth", x: 15, y: 30, z: 15, turns: 1, trim: true, base: "auto", capital: "auto" };
+  const dish = { size: 44, cutDepth: 35, direction: undefined };
   const archFields = { span: "span", support: "support", wall: "wall", depth: "archDepth", count: "archCount", gap: "gap" };
   const mosaicPage = $("mosaic-workspace");
   const shapesPage = $("shapes-workspace");
@@ -27,6 +28,7 @@
   const joinBlocks = $("shape-join-blocks");
   const useParts = $("shape-use-parts");
   const deathStar = $("shape-death-star");
+  const material = $("shape-material");
   const initialCamera = { yaw: Math.PI / 4, pitch: Math.PI / 6, zoom: 1, offsetX: 0, offsetY: 0 };
   const initialPlanCamera = { zoom: 1, offsetX: 0, offsetY: 0 };
   const pitchLimit = 85 * Math.PI / 180;
@@ -50,8 +52,10 @@
   let frame;
   let orbitFrame = null;
   let planFrame = null;
+  let placingDish = false;
 
   const is3D = () => dimension === "3d";
+  const hasDish = () => is3D() && settings[dimension].type === "sphere" && deathStar.checked;
   const lineLimit = () => direction === "row" ? plane.height : plane.width;
   const bounded = (input, fallback) => {
     const value = Number.isFinite(input.valueAsNumber) ? Math.round(input.valueAsNumber) : fallback;
@@ -100,6 +104,7 @@
     $("shape-column-settings").hidden = selected.type !== "column";
     $("shape-parts-field").hidden = !architectural;
     $("shape-column-turns-field").hidden = column.style !== "spiral";
+    $("shape-column-trims").hidden = !column.trim;
     $("shape-angle-settings").hidden = selected.type !== "arc" && selected.type !== "semicircle";
     $("shape-angle-note").hidden = $("shape-angle-settings").hidden;
     $("shape-sweep-field").hidden = selected.type !== "arc";
@@ -159,8 +164,7 @@
     if (shapesPage.hidden || !geometry) return;
     const model = is3D() && view === "model";
     const selected = settings[dimension];
-    $("shape-title").textContent = t(selected.type === "sphere" && deathStar.checked
-      ? "Estrella de la Muerte" : names[dimension][selected.type]);
+    $("shape-title").textContent = t(hasDish() ? "Estrella de la Muerte" : names[dimension][selected.type]);
     $("shape-dimensions").textContent = is3D()
       ? `X ${geometry.x} × Y ${geometry.y} × Z ${geometry.z}`
       : t("{width} columnas × {height} filas", geometry);
@@ -189,9 +193,16 @@
     if (is3D()) planCanvas.removeAttribute("aria-describedby");
     else planCanvas.setAttribute("aria-describedby", "shape-plan-hint shape-plan-keys");
     $("shape-model").hidden = !model;
+    $("shape-dish-settings").hidden = !hasDish();
+    if (!model || !hasDish()) placingDish = false;
+    $("shape-dish-place").setAttribute("aria-pressed", String(placingDish));
+    modelCanvas.classList.toggle("placing-dish", placingDish);
+    modelCanvas.setAttribute("aria-describedby", placingDish
+      ? "shape-orbit-hint shape-orbit-keys shape-dish-note" : "shape-orbit-hint shape-orbit-keys");
     choose(viewButtons, "shapeView", view);
 
     if (is3D()) {
+      paintMaterialSwatch();
       $("shape-layer-label").textContent = t(axis === "y" ? "Capa {axis}" : "Corte {axis}", { axis: axis.toUpperCase() });
       for (const id of ["shape-layer", "shape-layer-slider"]) {
         $(id).max = geometry[axis];
@@ -209,6 +220,17 @@
     paintGuide();
   }
 
+  function paintMaterialSwatch() {
+    const swatch = $("shape-material-swatch");
+    const ctx = swatch.getContext("2d");
+    const preview = BlockassoMaterials.appearance(material.value);
+    if (preview) ctx.drawImage(preview.tiles[0], 0, 0);
+    else {
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--shape-voxel");
+      ctx.fillRect(0, 0, swatch.width, swatch.height);
+    }
+  }
+
   function updatePlane(centerLine = false) {
     if (is3D()) {
       layer = Math.min(layer, geometry[axis]);
@@ -219,7 +241,7 @@
   }
 
   function rebuild(centerLine = false) {
-    const options = { ...settings[dimension], joinBlocks: joinBlocks.checked, useParts: useParts.checked, deathStar: deathStar.checked };
+    const options = { ...settings[dimension], joinBlocks: joinBlocks.checked, useParts: useParts.checked, deathStar: deathStar.checked, dish };
     if (options.type === "arcade") Object.assign(options, arcade, { rise: arcRise() });
     if (options.type === "column") Object.assign(options, column);
     const updated = is3D() ? volumeShape(options) : flatShape(options);
@@ -287,6 +309,24 @@
   joinBlocks.addEventListener("change", () => rebuild());
   useParts.addEventListener("change", () => rebuild());
   deathStar.addEventListener("change", () => rebuild());
+  material.addEventListener("change", render);
+  for (const [id, key] of Object.entries({ size: "size", depth: "cutDepth" })) {
+    $(`shape-dish-${id}`).addEventListener("change", event => {
+      dish[key] = bounded(event.target, dish[key]);
+      event.target.value = dish[key];
+      rebuild();
+    });
+  }
+  $("shape-dish-place").addEventListener("click", () => {
+    if (!hasDish()) return;
+    placingDish = !placingDish;
+    view = "model";
+    render();
+    if (placingDish) {
+      modelCanvas.scrollIntoView({ block: "nearest" });
+      modelCanvas.focus({ preventScroll: true });
+    }
+  });
   for (const key of ["start", "sweep", "x", "y", "z", "hole"]) {
     $(`shape-${key}`).addEventListener("change", event => {
       const input = event.target;
@@ -331,8 +371,15 @@
   });
   $("shape-column-trim").addEventListener("change", event => {
     column.trim = event.target.checked;
+    $("shape-column-trims").hidden = !column.trim;
     rebuild();
   });
+  for (const end of ["base", "capital"]) {
+    $(`shape-column-${end}`).addEventListener("change", event => {
+      column[end] = event.target.value;
+      rebuild();
+    });
+  }
 
   function setRadius(input) {
     const config = settings["2d"];
@@ -509,7 +556,7 @@
     orbitFrame = requestAnimationFrame(() => {
       orbitFrame = null;
       if (shapesPage.hidden || !is3D() || view !== "model") return;
-      orbit(modelCanvas, geometry, camera, axis, layer);
+      orbit(modelCanvas, geometry, camera, axis, layer, BlockassoMaterials.appearance(material.value));
       $("shape-zoom-out").disabled = camera.zoom <= minZoom;
       $("shape-zoom-in").disabled = camera.zoom >= maxZoom;
     });
@@ -537,11 +584,18 @@
     requestOrbit();
   }
 
+  function placeDishAt(x, y) {
+    const direction = pickSphereDirection(modelCanvas, geometry, camera, x, y);
+    if (!direction) return;
+    dish.direction = direction;
+    placingDish = false;
+    rebuild();
+  }
+
   modelCanvas.addEventListener("pointerdown", event => {
     if (drag || event.button !== 0) return;
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
     modelCanvas.setPointerCapture(event.pointerId);
-    modelCanvas.classList.add("dragging");
   });
   window.addEventListener("pointermove", event => {
     if (drag?.id !== event.pointerId) return;
@@ -549,14 +603,23 @@
       stopDrag(event);
       return;
     }
-    rotate((drag.x - event.clientX) * .008, (event.clientY - drag.y) * .008);
+    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    drag.moved = true;
+    modelCanvas.classList.add("dragging");
+    rotate(-dx * .008, dy * .008);
     drag.x = event.clientX;
     drag.y = event.clientY;
   });
   function stopDrag(event) {
     if (!drag || (event.type !== "blur" && drag.id !== event.pointerId)) return;
+    const place = event.type === "pointerup" && !drag.moved && placingDish && hasDish() && !shapesPage.hidden;
     drag = null;
     modelCanvas.classList.remove("dragging");
+    if (place) {
+      const rect = modelCanvas.getBoundingClientRect();
+      placeDishAt(event.clientX - rect.left, event.clientY - rect.top);
+    }
   }
   for (const name of ["pointerup", "pointercancel", "blur"]) {
     window.addEventListener(name, stopDrag);
@@ -578,6 +641,12 @@
     "+": () => zoomBy(1.25), "-": () => zoomBy(.8), Home: resetCamera,
   };
   modelCanvas.addEventListener("keydown", event => {
+    if (placingDish && (event.key === "Escape" || event.key === "Enter")) {
+      event.preventDefault();
+      if (event.key === "Enter") placeDishAt(modelCanvas.clientWidth / 2, modelCanvas.clientHeight / 2);
+      else { placingDish = false; render(); }
+      return;
+    }
     if (event.ctrlKey || event.altKey || event.metaKey || !Object.hasOwn(cameraKeys, event.key)) return;
     event.preventDefault();
     cameraKeys[event.key]();

@@ -385,13 +385,18 @@ progress::-moz-progress-bar { background: var(--placed); }
 .shape-fields { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; }
 .shape-fields label { display: grid; gap: 6px; min-width: 0; }
 .architecture-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.shape-material-field { display: grid; grid-template-columns: 39px minmax(0, 1fr); align-items: center; gap: 7px; }
+.shape-material-field canvas { width: 39px; height: 39px; image-rendering: pixelated; border: 1px solid var(--control-border); border-radius: 6px; }
+.shape-dish-place { margin-top: 12px; }
+.shape-dish-place[aria-pressed="true"] { border-color: var(--focus); background: var(--selected); }
+.shape-model canvas.placing-dish:not(.dragging) { cursor: crosshair; }
 .shape-join {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   margin-top: 16px; padding-top: 13px; border-top: 1px solid var(--border);
   font-size: 13px; font-weight: 610; cursor: pointer;
 }
 .shape-join input { width: 17px; height: 17px; margin: 0; accent-color: var(--placed); cursor: pointer; }
-.shape-field select {
+.shape-field select, .shape-fields select {
   width: 100%;
   min-width: 0;
   min-height: 39px;

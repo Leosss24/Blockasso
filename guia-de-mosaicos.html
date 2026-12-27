@@ -393,13 +393,18 @@ progress::-moz-progress-bar { background: var(--placed); }
 .shape-fields { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; }
 .shape-fields label { display: grid; gap: 6px; min-width: 0; }
 .architecture-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.shape-material-field { display: grid; grid-template-columns: 39px minmax(0, 1fr); align-items: center; gap: 7px; }
+.shape-material-field canvas { width: 39px; height: 39px; image-rendering: pixelated; border: 1px solid var(--control-border); border-radius: 6px; }
+.shape-dish-place { margin-top: 12px; }
+.shape-dish-place[aria-pressed="true"] { border-color: var(--focus); background: var(--selected); }
+.shape-model canvas.placing-dish:not(.dragging) { cursor: crosshair; }
 .shape-join {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   margin-top: 16px; padding-top: 13px; border-top: 1px solid var(--border);
   font-size: 13px; font-weight: 610; cursor: pointer;
 }
 .shape-join input { width: 17px; height: 17px; margin: 0; accent-color: var(--placed); cursor: pointer; }
-.shape-field select {
+.shape-field select, .shape-fields select {
   width: 100%;
   min-width: 0;
   min-height: 39px;
@@ -782,6 +787,14 @@ progress::-moz-progress-bar { background: var(--placed); }
               <span>Estrella de la Muerte</span>
               <input id="shape-death-star" type="checkbox" autocomplete="off">
             </label>
+            <div id="shape-dish-settings" hidden>
+              <div class="shape-fields architecture-fields">
+                <label for="shape-dish-size">Hueco (% del diámetro)<input id="shape-dish-size" type="number" min="15" max="75" value="44"></label>
+                <label for="shape-dish-depth">Profundidad (% del radio)<input id="shape-dish-depth" type="number" min="10" max="80" value="35"></label>
+              </div>
+              <button id="shape-dish-place" class="button neutral shape-dish-place" type="button" aria-pressed="false" aria-describedby="shape-dish-note">Colocar hueco</button>
+              <p class="shape-note" id="shape-dish-note">Gira la esfera y pulsa el punto donde quieres centrar el hueco.</p>
+            </div>
             <label class="shape-field" id="shape-dome-field" for="shape-dome-sides" hidden>Base de la cúpula
               <select id="shape-dome-sides">
                 <option value="0">Circular</option>
@@ -820,6 +833,9 @@ progress::-moz-progress-bar { background: var(--placed); }
                   <option value="fluted">Estriada</option>
                   <option value="spiral">Salomónica</option>
                   <option value="stepped">Cuadrada escalonada</option>
+                  <option value="octagonal">Octogonal</option>
+                  <option value="banded">Anillada</option>
+                  <option value="bracketed">Con ménsulas</option>
                 </select>
               </label>
               <label class="shape-field" id="shape-column-turns-field" for="shape-column-turns" hidden>Vueltas de la espiral
@@ -829,10 +845,46 @@ progress::-moz-progress-bar { background: var(--placed); }
                 <span>Base y capitel</span>
                 <input id="shape-column-trim" type="checkbox" checked>
               </label>
+              <div id="shape-column-trims" class="shape-fields architecture-fields">
+                <label for="shape-column-base">Base
+                  <select id="shape-column-base">
+                    <option value="auto">Según el estilo</option>
+                    <option value="matching">Del mismo perfil</option>
+                    <option value="plinth">Plinto cuadrado</option>
+                    <option value="beveled">Biselada</option>
+                    <option value="none">Sin base</option>
+                  </select>
+                </label>
+                <label for="shape-column-capital">Capitel
+                  <select id="shape-column-capital">
+                    <option value="auto">Según el estilo</option>
+                    <option value="matching">Del mismo perfil</option>
+                    <option value="abacus">Ábaco cuadrado</option>
+                    <option value="bell">Acampanado</option>
+                    <option value="brackets">Con ménsulas</option>
+                    <option value="none">Sin capitel</option>
+                  </select>
+                </label>
+              </div>
             </div>
             <label class="shape-join" id="shape-parts-field" hidden>
               <span>Usar escaleras y losas</span>
               <input id="shape-use-parts" type="checkbox" checked>
+            </label>
+            <label class="shape-field" for="shape-material">Material
+              <span class="shape-material-field">
+                <canvas width="16" height="16" id="shape-material-swatch" aria-hidden="true"></canvas>
+                <select id="shape-material">
+                  <option value="neutral">Vista neutra</option>
+                  <option value="stone">Piedra</option>
+                  <option value="masonry">Ladrillos de piedra</option>
+                  <option value="quartz">Cuarzo</option>
+                  <option value="sandstone">Arenisca</option>
+                  <option value="oak">Tablones de roble</option>
+                  <option value="brick">Ladrillos</option>
+                  <option value="slate">Pizarra profunda</option>
+                </select>
+              </span>
             </label>
           </div>
           <label class="shape-field" id="shape-fill-field" for="shape-fill">Construcción
@@ -972,6 +1024,9 @@ globalThis.BlockassoLanguage = (() => {
     Cono: "Cone", Cilindro: "Cylinder", "Pirámide": "Pyramid", Plano: "Plan", "Vista 3D": "3D view",
     Arcada: "Arcade", "Columna decorativa": "Decorative column",
     "Estrella de la Muerte": "Death Star",
+    "Hueco (% del diámetro)": "Dish size (% of diameter)", "Profundidad (% del radio)": "Depth (% of radius)",
+    "Colocar hueco": "Place dish", "Gira la esfera y pulsa el punto donde quieres centrar el hueco.":
+      "Rotate the sphere and click where you want the center of the dish.",
     "Base de la cúpula": "Dome base", Circular: "Circular",
     "5 lados": "5 sides", "6 lados": "6 sides", "7 lados": "7 sides", "8 lados": "8 sides", "10 lados": "10 sides", "12 lados": "12 sides",
     "Perfil del arco": "Arch profile", "Medio punto": "Round", Rebajado: "Segmental", Ojival: "Pointed", Herradura: "Horseshoe",
@@ -980,6 +1035,11 @@ globalThis.BlockassoLanguage = (() => {
     "Separación en X": "Gap along X", "Con separación 0, los arcos comparten pilares.": "Set the gap to 0 to share piers between arches.",
     "Estilo de columna": "Column style", Lisa: "Smooth", Estriada: "Fluted", "Salomónica": "Spiral",
     "Cuadrada escalonada": "Stepped square", "Vueltas de la espiral": "Spiral turns", "Base y capitel": "Base and capital",
+    Octogonal: "Octagonal", Anillada: "Ringed", "Con ménsulas": "Bracketed", Base: "Base", Capitel: "Capital",
+    "Según el estilo": "Match style", "Del mismo perfil": "Match shaft", "Plinto cuadrado": "Square plinth", Biselada: "Beveled",
+    "Sin base": "No base", "Ábaco cuadrado": "Square abacus", Acampanado: "Bell-shaped", "Sin capitel": "No capital",
+    Material: "Material", "Vista neutra": "Neutral view", Piedra: "Stone", "Ladrillos de piedra": "Stone bricks",
+    Cuarzo: "Quartz", Arenisca: "Sandstone", "Tablones de roble": "Oak planks", Ladrillos: "Bricks", "Pizarra profunda": "Deepslate",
     "Usar escaleras y losas": "Use stairs and slabs", "Piezas para construir": "Building pieces",
     "Bloques enteros": "Full blocks", Losas: "Slabs", Escaleras: "Stairs", "Bloque entero": "Full block",
     "Losa inferior": "Bottom slab", "Losa superior": "Top slab", "Escalera normal": "Bottom stair", "Escalera invertida": "Upside-down stair",
@@ -2944,37 +3004,72 @@ globalThis.BlockassoGeometry = (() => {
     return volumeData(width, height, archDepth, data, count);
   }
 
-  function columnVolume({ x, y, z, style, turns, trim, useParts }) {
+  function columnVolume({ x, y, z, style, turns, trim, useParts, base = "auto", capital = "auto" }) {
     const resolution = useParts ? 2 : 1;
     const width = x * resolution, height = y * resolution, depth = z * resolution;
-    const square = style === "stepped";
+    const shaft = style === "stepped" ? "square" : style === "octagonal" || style === "bracketed" ? "octagon" : "round";
     const ribbed = style === "fluted" || style === "spiral";
     const edges = Array.from({ length: width * depth }, (_, i) => {
       const x = (2 * (i % width) + 1 - width) / width;
       const z = (2 * Math.floor(i / width) + 1 - depth) / depth;
       const nearX = Math.max(0, Math.abs(x) - 1 / width);
       const nearZ = Math.max(0, Math.abs(z) - 1 / depth);
-      return { radius: square ? Math.max(nearX, nearZ) : Math.hypot(nearX, nearZ), angle: Math.atan2(z, x) };
+      const square = Math.max(nearX, nearZ);
+      return {
+        square, round: Math.hypot(nearX, nearZ),
+        octagon: Math.max(square, (nearX + nearZ) / Math.SQRT2),
+        cross: Math.min(Math.max(nearX, nearZ / .58), Math.max(nearX / .58, nearZ)),
+        angle: Math.atan2(z, x),
+      };
     });
-    const band = trim ? Math.min(4, Math.floor(y / 4)) * resolution : 0;
+    const basePresets = { octagonal: "beveled", banded: "plinth", bracketed: "plinth" };
+    const capitalPresets = { octagonal: "abacus", banded: "bell", bracketed: "brackets" };
+    const foot = base === "auto" ? basePresets[style] ?? "matching" : base;
+    const top = capital === "auto" ? capitalPresets[style] ?? "matching" : capital;
+    const originalBand = Math.min(4, Math.floor(y / 4)) * resolution;
+    const bandFor = end => !trim || end === "none" ? 0
+      : end === "matching" ? originalBand : Math.max(resolution, originalBand);
+    const footBand = bandFor(foot), topBand = bandFor(top);
+    const shaftHeight = Math.max(1, height - footBand - topBand - 1);
     const data = new Uint8Array(width * height * depth);
     let count = 0;
-    for (let y = 0; y < height; y++) {
-      const edge = Math.min(y, height - 1 - y);
-      const molding = edge < band;
-      const shaftHeight = Math.max(1, height - 2 * band - 1);
-      const fraction = Math.max(0, Math.min(1, (y - band) / shaftHeight));
-      const radius = molding ? 1 - .2 * edge / band : (band ? .76 : 1) * (1 - .08 * fraction);
+    for (let level = 0; level < height; level++) {
+      const atBase = level < footBand;
+      const fromTop = height - 1 - level;
+      const atTop = fromTop < topBand;
+      const molding = atBase || atTop;
+      const fraction = Math.max(0, Math.min(1, (level - footBand) / shaftHeight));
+      let radius = (footBand || topBand ? .76 : 1) * (1 - .08 * fraction);
+      let section = shaft;
+      if (molding) {
+        const preset = atBase ? foot : top;
+        const edge = atBase ? level / footBand : fromTop / topBand;
+        radius = 1 - .2 * edge;
+        if (preset === "plinth" || preset === "abacus") {
+          section = "square";
+          radius = edge < .4 ? 1 : .82;
+        } else if (preset === "beveled") {
+          section = "octagon";
+        } else if (preset === "bell") {
+          section = "round";
+          radius = .75 + .25 * (1 - edge) ** 2;
+        } else if (preset === "brackets") {
+          section = edge < .35 ? "square" : "cross";
+          radius = 1 - .16 * edge;
+        }
+      } else if (style === "banded" && (fraction < .2 || fraction > .8)) {
+        radius = Math.min(1, radius + .14);
+      }
+      const phase = style === "spiral" ? 2 * Math.PI * turns * fraction : 0;
+      const ribs = style === "spiral" ? 4 : 8;
       for (let i = 0; i < edges.length; i++) {
         const cell = edges[i];
         let limit = radius;
         if (ribbed && !molding) {
-          const phase = style === "spiral" ? 2 * Math.PI * turns * fraction : 0;
-          const ribs = style === "spiral" ? 4 : 8;
           limit *= .88 + .12 * Math.cos(ribs * (cell.angle - phase));
         }
-        if (cell.radius <= limit + epsilon) {
-          data[y * edges.length + i] = 1;
+        if (cell[section] <= limit + epsilon) {
+          data[level * edges.length + i] = 1;
           count++;
         }
       }
@@ -2985,12 +3080,34 @@ globalThis.BlockassoGeometry = (() => {
     return volumeData(width, height, depth, data, count);
   }
 
+  function dishProfile(width, height, depth, { size = 44, cutDepth = 35, direction = [0, .35, Math.sqrt(1 - .35 ** 2)] }) {
+    const normal = Math.hypot(...direction);
+    const [nx, ny, nz] = direction.map(value => value / normal);
+    const radiusSquared = (size / 100) ** 2;
+    const drop = cutDepth / 100;
+    const reach = Math.abs(nx) / width + Math.abs(ny) / height + Math.abs(nz) / depth;
+
+    return (x, y, z) => {
+      const px = (2 * x + 1 - width) / width;
+      const py = (2 * y + 1 - height) / height;
+      const pz = (2 * z + 1 - depth) / depth;
+      const along = px * nx + py * ny + pz * nz;
+      if (along <= 0) return false;
+      const radialSquared = Math.max(0, px * px + py * py + pz * pz - along * along);
+      if (radialSquared >= radiusSquared) return false;
+      // Recess successive rows toward the center while keeping the rim on the sphere.
+      const surface = Math.sqrt(1 - radialSquared);
+      const floor = surface - drop * (1 - radialSquared / radiusSquared);
+      return along + reach > floor + epsilon;
+    };
+  }
+
   function volumeShape(options) {
-    const { type, x: width, y: height, z: depth, hole, sides, filled, joinBlocks, deathStar } = options;
+    const { type, x: width, y: height, z: depth, hole, sides, filled, joinBlocks, deathStar, dish } = options;
     if (type === "arcade") return arcadeVolume(options);
     if (type === "column") return columnVolume(options);
     const pyramid = type === "pyramid";
-    const dish = type === "sphere" && deathStar;
+    const cut = type === "sphere" && deathStar ? dishProfile(width, height, depth, dish ?? {}) : null;
     const xAxis = pyramid ? profile(width) : null;
     const zAxis = pyramid ? profile(depth) : null;
     // Keep a connected cap even at the tip of a tall or narrow rounded shape.
@@ -3001,12 +3118,11 @@ globalThis.BlockassoGeometry = (() => {
     const offset = (x, y, z) => (y * depth + z) * width + x;
     const valid = (x, y, z) => x >= 0 && x < width && y >= 0 && y < height && z >= 0 && z < depth;
     const solid = new Uint8Array(width * height * depth);
-    const recess = dish ? new Uint8Array(solid.length) : null;
+    const recess = cut ? new Uint8Array(solid.length) : null;
     let count = 0;
     for (let y = 0; y < height; y++) {
       const elevation = y / (height - 1);
       const fromMiddle = Math.abs(2 * y + 1 - height);
-      const dishY = (2 * y + 1 - height) / height - .42;
       let radius = 1;
       switch (type) {
         case "sphere": radius = Math.max(minCapRadius, Math.sqrt(1 - (Math.max(0, fromMiddle - 1) / height) ** 2)); break;
@@ -3015,14 +3131,11 @@ globalThis.BlockassoGeometry = (() => {
         case "torus": radius = Math.sqrt(1 - (fromMiddle <= 1 ? 0 : fromMiddle / height) ** 2); break;
       }
       for (let z = 0; z < depth; z++) {
-        const dishZ = Math.max(0, Math.abs((2 * z + 1 - depth) / depth - 1.2) - 1 / depth);
-        const dishBand = .55 ** 2 - dishY ** 2 - dishZ ** 2;
         for (let x = 0; x < width; x++) {
           const inside = pyramid ? Math.max(xAxis[x], zAxis[z]) <= 1 - elevation + epsilon
             : horizontalProfile[z * width + x] <= radius + epsilon;
           if (!inside) continue;
-          // A sphere centered beyond the front surface cuts a curved bowl.
-          if (recess && ((2 * x + 1 - width) / width) ** 2 < dishBand) {
+          if (cut?.(x, y, z)) {
             recess[offset(x, y, z)] = 1;
             continue;
           }
@@ -3104,6 +3217,79 @@ globalThis.BlockassoGeometry = (() => {
   }
 
   return { flatShape, volumeShape, slice, lineRuns, blockParts, subcells };
+})();
+</script>
+  <script>
+"use strict";
+
+globalThis.BlockassoMaterials = (() => {
+  const size = 16;
+  const materials = {
+    stone: { rgb: [139, 151, 156], grain: "stone" },
+    masonry: { rgb: [151, 158, 163], grain: "masonry" },
+    quartz: { rgb: [225, 222, 209], grain: "veins" },
+    sandstone: { rgb: [204, 172, 115], grain: "strata" },
+    oak: { rgb: [177, 131, 76], grain: "wood" },
+    brick: { rgb: [172, 99, 78], grain: "brick" },
+    slate: { rgb: [106, 111, 130], grain: "slate" },
+  };
+  const cache = new Map();
+  const factors = [1.06, .68, .87, .78, .48, .63];
+  const noise = (x, y) => ((x * 37 + y * 59 + (x * y * 13) % 31) % 17) - 8;
+  const channel = value => Math.max(0, Math.min(255, Math.round(value)));
+
+  function grainAt(grain, x, y) {
+    const fleck = noise(x, y);
+    switch (grain) {
+      case "masonry":
+      case "brick": {
+        const height = grain === "brick" ? 4 : 8;
+        const row = Math.floor(y / height);
+        const joint = (x + (row % 2) * 4) % 8;
+        if (y % height === height - 1 || joint === 7) return -28;
+        return fleck + noise(Math.floor(x / 8), row) + (y % height === 0 ? 11 : 0);
+      }
+      case "veins": return (x + y * 2 + Math.floor(y / 3)) % 13 < 2 ? -14 + fleck / 2 : fleck / 2;
+      case "strata": return fleck / 2 + (y % 5 === 2 ? -13 : y % 5 === 3 ? 9 : 0);
+      case "wood": {
+        const seam = y % 4 === 3 || (x + Math.floor(y / 4) * 5) % 16 === 15;
+        return seam ? -26 : noise(Math.floor(x / 4), y) * 1.6 + fleck * .4;
+      }
+      case "slate": return fleck + (y % 4 === 1 ? -14 : 5) + noise(Math.floor(x / 4), Math.floor(y / 2));
+      default: return fleck * .7 + noise(Math.floor(x / 3), Math.floor(y / 3)) * 1.5;
+    }
+  }
+
+  function createTile({ rgb, grain }, brightness) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    const pixels = ctx.createImageData(size, size);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const offset = (y * size + x) * 4;
+        const shade = grainAt(grain, x, y);
+        rgb.forEach((value, i) => { pixels.data[offset + i] = channel((value + shade) * brightness); });
+        pixels.data[offset + 3] = 255;
+      }
+    }
+    ctx.putImageData(pixels, 0, 0);
+    return canvas;
+  }
+
+  function appearance(id) {
+    if (!Object.hasOwn(materials, id)) return null;
+    if (!cache.has(id)) {
+      const material = materials[id];
+      cache.set(id, {
+        colors: factors.map(factor => `rgb(${material.rgb.map(value => channel(value * factor)).join(" ")})`),
+        tiles: factors.map(factor => createTile(material, factor)),
+      });
+    }
+    return cache.get(id);
+  }
+
+  return { appearance, size };
 })();
 </script>
   <script>
@@ -3239,6 +3425,8 @@ globalThis.BlockassoShapeView = (() => {
     const direction = corner & side ? 1 : -1;
     return [side === 1 ? direction : 0, side === 2 ? direction : 0, side === 4 ? direction : 0];
   }));
+  // Side textures run horizontally and downwards. Top and bottom use X and Z.
+  const tileCorners = [[2, 6, 0], [3, 7, 1], [0, 1, 4], [2, 3, 6], [2, 3, 0], [6, 7, 4]];
 
   function renderVolume(volume) {
     if (!volume.parts) return volume;
@@ -3330,39 +3518,77 @@ globalThis.BlockassoShapeView = (() => {
     return surface.orders.get(key);
   }
 
-  function orbit(canvas, volume, camera, axis, layer) {
+  function orbitProjection(width, height, model, camera) {
+    const sinYaw = Math.sin(camera.yaw), cosYaw = Math.cos(camera.yaw);
+    const sinPitch = Math.sin(camera.pitch), cosPitch = Math.cos(camera.pitch);
+    const scale = camera.zoom * Math.min(width * .94 / Math.hypot(model.x, model.z),
+      height * .92 / Math.hypot(model.x, model.y, model.z));
+    return {
+      scale,
+      right: [cosYaw, 0, -sinYaw],
+      down: [sinYaw * sinPitch, -cosPitch, cosYaw * sinPitch],
+      front: [sinYaw * cosPitch, sinPitch, cosYaw * cosPitch],
+      centerX: width * (.5 + camera.offsetX),
+      centerY: height * (.5 + camera.offsetY),
+    };
+  }
+
+  function pickSphereDirection(canvas, volume, camera, x, y) {
+    const projection = orbitProjection(canvas.clientWidth, canvas.clientHeight, volume, camera);
+    if (!projection.scale) return null;
+    const right = (x - projection.centerX) / projection.scale;
+    const down = (y - projection.centerY) / projection.scale;
+    const radii = [volume.x / 2, volume.y / 2, volume.z / 2];
+    const origin = radii.map((radius, i) => (right * projection.right[i] + down * projection.down[i]) / radius);
+    const ray = radii.map((radius, i) => projection.front[i] / radius);
+    const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
+    const a = dot(ray, ray), b = dot(origin, ray);
+    const discriminant = b * b - a * (dot(origin, origin) - 1);
+    if (discriminant < 0) return null;
+    const near = (-b + Math.sqrt(discriminant)) / a;
+    return origin.map((value, i) => value + near * ray[i]);
+  }
+
+  function orbit(canvas, volume, camera, axis, layer, material) {
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (!width || !height) return;
     const ctx = resizeCanvas(canvas, width, height);
     const subdivision = volume.parts ? 2 : 1;
     const model = renderVolume(volume);
-
-    const sinYaw = Math.sin(camera.yaw), cosYaw = Math.cos(camera.yaw);
-    const sinPitch = Math.sin(camera.pitch), cosPitch = Math.cos(camera.pitch);
-    const scale = camera.zoom * Math.min(width * .94 / Math.hypot(model.x, model.z),
-      height * .92 / Math.hypot(model.x, model.y, model.z));
-    const alongX = cosYaw * scale, alongZ = -sinYaw * scale;
-    const downX = sinYaw * sinPitch * scale, downY = -cosPitch * scale, downZ = cosYaw * sinPitch * scale;
-    const startX = width * (.5 + camera.offsetX) - (model.x * alongX + model.z * alongZ) / 2;
-    const startY = height * (.5 + camera.offsetY) - (model.x * downX + model.y * downY + model.z * downZ) / 2;
+    const { scale, right, down, front: facing, centerX, centerY } = orbitProjection(width, height, model, camera);
+    const alongX = right[0] * scale, alongZ = right[2] * scale;
+    const [downX, downY, downZ] = down.map(value => value * scale);
+    const startX = centerX - (model.x * alongX + model.z * alongZ) / 2;
+    const startY = centerY - (model.x * downX + model.y * downY + model.z * downZ) / 2;
     const corners = Array.from({ length: 8 }, (_, corner) => {
       const x = corner & 1, y = (corner >> 1) & 1, z = corner >> 2;
       return [x * alongX + z * alongZ, x * downX + y * downY + z * downZ];
     });
-    const facing = [sinYaw, sinPitch, cosYaw];
     const visible = facing.flatMap((normal, index) => Math.abs(normal) < 1e-8 ? [] : [index * 2 + Number(normal > 0)]);
     const light = document.documentElement.dataset.theme === "light";
     const base = light ? ["#5d997c", "#326a51", "#47856a"] : ["#8bc5a2", "#468066", "#629e80"];
     const selected = light ? ["#eac56c", "#ad7634", "#c89043"] : ["#f1ce7b", "#af793e", "#d4a557"];
     const shadow = light ? ["#487761", "#274e40", "#356650"] : ["#598e76", "#2d5747", "#3b7059"];
-    const palette = [...base, ...selected, ...shadow];
+    const palette = material ? [...material.colors.slice(0, 3), ...selected, ...material.colors.slice(3)]
+      : [...base, ...selected, ...shadow];
     ctx.strokeStyle = light ? "#16352c50" : "#101c18a0";
     ctx.lineWidth = Math.min(.7, scale * subdivision * .14);
+    ctx.imageSmoothingEnabled = false;
+    const pixelX = canvas.width / width, pixelY = canvas.height / height;
+    const textureSize = BlockassoMaterials.size / subdivision;
+    const textures = material && scale * subdivision >= 8 ? tileCorners.map(([a, b, d]) => {
+      const [x, y] = corners[a];
+      const [ux, uy] = [corners[b][0] - x, corners[b][1] - y];
+      const [vx, vy] = [corners[d][0] - x, corners[d][1] - y];
+      if (Math.abs(ux * vy - uy * vx) * subdivision ** 2 < 40) return null;
+      return { x, y, ux: ux * pixelX, uy: uy * pixelY, vx: vx * pixelX, vy: vy * pixelY };
+    }) : [];
 
     // Voxels on the same depth diagonal cannot occlude one another, so draw them together.
     for (const group of depthGroups(model, facing)) {
       const paths = [];
       const strokes = [];
+      const tiles = [];
       for (const { x, y, z, mask, edges, recessed } of group) {
         const px = startX + x * alongX + z * alongZ;
         const py = startY + x * downX + y * downY + z * downZ;
@@ -3379,6 +3605,13 @@ globalThis.BlockassoShapeView = (() => {
           path.lineTo(px + corners[c][0], py + corners[c][1]);
           path.lineTo(px + corners[d][0], py + corners[d][1]);
           path.closePath();
+          const texture = textures[face];
+          if (texture && !highlight) {
+            const horizontal = face === 2 || face === 3;
+            const u = (face < 2 ? z : x) % subdivision;
+            const v = horizontal ? z % subdivision : subdivision - 1 - y % subdivision;
+            tiles.push({ texture, px, py, u, v, image: material.tiles[shade < 6 ? shade : shade - 3] });
+          }
           if (edges?.[face]) {
             const stroke = strokes[shade] ??= new Path2D();
             const faceCorners = cubeFaces[face];
@@ -3395,13 +3628,21 @@ globalThis.BlockassoShapeView = (() => {
       paths.forEach((path, shade) => {
         ctx.fillStyle = palette[shade];
         ctx.fill(path);
+      });
+      for (const { texture, px, py, u, v, image } of tiles) {
+        ctx.setTransform(texture.ux, texture.uy, texture.vx, texture.vy,
+          (px + texture.x) * pixelX, (py + texture.y) * pixelY);
+        ctx.drawImage(image, u * textureSize, v * textureSize, textureSize, textureSize, 0, 0, 1, 1);
+      }
+      if (tiles.length) ctx.setTransform(pixelX, 0, 0, pixelY, 0, 0);
+      paths.forEach((path, shade) => {
         if (subdivision === 1) ctx.stroke(path);
         else if (strokes[shade]) ctx.stroke(strokes[shade]);
       });
     }
   }
 
-  return { grid, orbit, planeLayout };
+  return { grid, orbit, planeLayout, pickSphereDirection };
 })();
 </script>
   <script>
@@ -3409,7 +3650,7 @@ globalThis.BlockassoShapeView = (() => {
 
 (() => {
   const { flatShape, volumeShape, slice, lineRuns, blockParts } = BlockassoGeometry;
-  const { grid, orbit, planeLayout } = BlockassoShapeView;
+  const { grid, orbit, planeLayout, pickSphereDirection } = BlockassoShapeView;
   const { t, number, percent } = BlockassoLanguage;
   const $ = id => document.getElementById(id);
   const names = {
@@ -3425,7 +3666,8 @@ globalThis.BlockassoShapeView = (() => {
   };
   const arcade = { profile: "round", span: 13, support: 8, wall: 2, archDepth: 3, archCount: 3, gap: 0 };
   const archRises = { segmental: 4, pointed: 10, horseshoe: 10 };
-  const column = { style: "smooth", x: 15, y: 30, z: 15, turns: 1, trim: true };
+  const column = { style: "smooth", x: 15, y: 30, z: 15, turns: 1, trim: true, base: "auto", capital: "auto" };
+  const dish = { size: 44, cutDepth: 35, direction: undefined };
   const archFields = { span: "span", support: "support", wall: "wall", depth: "archDepth", count: "archCount", gap: "gap" };
   const mosaicPage = $("mosaic-workspace");
   const shapesPage = $("shapes-workspace");
@@ -3434,6 +3676,7 @@ globalThis.BlockassoShapeView = (() => {
   const joinBlocks = $("shape-join-blocks");
   const useParts = $("shape-use-parts");
   const deathStar = $("shape-death-star");
+  const material = $("shape-material");
   const initialCamera = { yaw: Math.PI / 4, pitch: Math.PI / 6, zoom: 1, offsetX: 0, offsetY: 0 };
   const initialPlanCamera = { zoom: 1, offsetX: 0, offsetY: 0 };
   const pitchLimit = 85 * Math.PI / 180;
@@ -3457,8 +3700,10 @@ globalThis.BlockassoShapeView = (() => {
   let frame;
   let orbitFrame = null;
   let planFrame = null;
+  let placingDish = false;
 
   const is3D = () => dimension === "3d";
+  const hasDish = () => is3D() && settings[dimension].type === "sphere" && deathStar.checked;
   const lineLimit = () => direction === "row" ? plane.height : plane.width;
   const bounded = (input, fallback) => {
     const value = Number.isFinite(input.valueAsNumber) ? Math.round(input.valueAsNumber) : fallback;
@@ -3507,6 +3752,7 @@ globalThis.BlockassoShapeView = (() => {
     $("shape-column-settings").hidden = selected.type !== "column";
     $("shape-parts-field").hidden = !architectural;
     $("shape-column-turns-field").hidden = column.style !== "spiral";
+    $("shape-column-trims").hidden = !column.trim;
     $("shape-angle-settings").hidden = selected.type !== "arc" && selected.type !== "semicircle";
     $("shape-angle-note").hidden = $("shape-angle-settings").hidden;
     $("shape-sweep-field").hidden = selected.type !== "arc";
@@ -3566,8 +3812,7 @@ globalThis.BlockassoShapeView = (() => {
     if (shapesPage.hidden || !geometry) return;
     const model = is3D() && view === "model";
     const selected = settings[dimension];
-    $("shape-title").textContent = t(selected.type === "sphere" && deathStar.checked
-      ? "Estrella de la Muerte" : names[dimension][selected.type]);
+    $("shape-title").textContent = t(hasDish() ? "Estrella de la Muerte" : names[dimension][selected.type]);
     $("shape-dimensions").textContent = is3D()
       ? `X ${geometry.x} × Y ${geometry.y} × Z ${geometry.z}`
       : t("{width} columnas × {height} filas", geometry);
@@ -3596,9 +3841,16 @@ globalThis.BlockassoShapeView = (() => {
     if (is3D()) planCanvas.removeAttribute("aria-describedby");
     else planCanvas.setAttribute("aria-describedby", "shape-plan-hint shape-plan-keys");
     $("shape-model").hidden = !model;
+    $("shape-dish-settings").hidden = !hasDish();
+    if (!model || !hasDish()) placingDish = false;
+    $("shape-dish-place").setAttribute("aria-pressed", String(placingDish));
+    modelCanvas.classList.toggle("placing-dish", placingDish);
+    modelCanvas.setAttribute("aria-describedby", placingDish
+      ? "shape-orbit-hint shape-orbit-keys shape-dish-note" : "shape-orbit-hint shape-orbit-keys");
     choose(viewButtons, "shapeView", view);
 
     if (is3D()) {
+      paintMaterialSwatch();
       $("shape-layer-label").textContent = t(axis === "y" ? "Capa {axis}" : "Corte {axis}", { axis: axis.toUpperCase() });
       for (const id of ["shape-layer", "shape-layer-slider"]) {
         $(id).max = geometry[axis];
@@ -3616,6 +3868,17 @@ globalThis.BlockassoShapeView = (() => {
     paintGuide();
   }
 
+  function paintMaterialSwatch() {
+    const swatch = $("shape-material-swatch");
+    const ctx = swatch.getContext("2d");
+    const preview = BlockassoMaterials.appearance(material.value);
+    if (preview) ctx.drawImage(preview.tiles[0], 0, 0);
+    else {
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--shape-voxel");
+      ctx.fillRect(0, 0, swatch.width, swatch.height);
+    }
+  }
+
   function updatePlane(centerLine = false) {
     if (is3D()) {
       layer = Math.min(layer, geometry[axis]);
@@ -3626,7 +3889,7 @@ globalThis.BlockassoShapeView = (() => {
   }
 
   function rebuild(centerLine = false) {
-    const options = { ...settings[dimension], joinBlocks: joinBlocks.checked, useParts: useParts.checked, deathStar: deathStar.checked };
+    const options = { ...settings[dimension], joinBlocks: joinBlocks.checked, useParts: useParts.checked, deathStar: deathStar.checked, dish };
     if (options.type === "arcade") Object.assign(options, arcade, { rise: arcRise() });
     if (options.type === "column") Object.assign(options, column);
     const updated = is3D() ? volumeShape(options) : flatShape(options);
@@ -3694,6 +3957,24 @@ globalThis.BlockassoShapeView = (() => {
   joinBlocks.addEventListener("change", () => rebuild());
   useParts.addEventListener("change", () => rebuild());
   deathStar.addEventListener("change", () => rebuild());
+  material.addEventListener("change", render);
+  for (const [id, key] of Object.entries({ size: "size", depth: "cutDepth" })) {
+    $(`shape-dish-${id}`).addEventListener("change", event => {
+      dish[key] = bounded(event.target, dish[key]);
+      event.target.value = dish[key];
+      rebuild();
+    });
+  }
+  $("shape-dish-place").addEventListener("click", () => {
+    if (!hasDish()) return;
+    placingDish = !placingDish;
+    view = "model";
+    render();
+    if (placingDish) {
+      modelCanvas.scrollIntoView({ block: "nearest" });
+      modelCanvas.focus({ preventScroll: true });
+    }
+  });
   for (const key of ["start", "sweep", "x", "y", "z", "hole"]) {
     $(`shape-${key}`).addEventListener("change", event => {
       const input = event.target;
@@ -3738,8 +4019,15 @@ globalThis.BlockassoShapeView = (() => {
   });
   $("shape-column-trim").addEventListener("change", event => {
     column.trim = event.target.checked;
+    $("shape-column-trims").hidden = !column.trim;
     rebuild();
   });
+  for (const end of ["base", "capital"]) {
+    $(`shape-column-${end}`).addEventListener("change", event => {
+      column[end] = event.target.value;
+      rebuild();
+    });
+  }
 
   function setRadius(input) {
     const config = settings["2d"];
@@ -3916,7 +4204,7 @@ globalThis.BlockassoShapeView = (() => {
     orbitFrame = requestAnimationFrame(() => {
       orbitFrame = null;
       if (shapesPage.hidden || !is3D() || view !== "model") return;
-      orbit(modelCanvas, geometry, camera, axis, layer);
+      orbit(modelCanvas, geometry, camera, axis, layer, BlockassoMaterials.appearance(material.value));
       $("shape-zoom-out").disabled = camera.zoom <= minZoom;
       $("shape-zoom-in").disabled = camera.zoom >= maxZoom;
     });
@@ -3944,11 +4232,18 @@ globalThis.BlockassoShapeView = (() => {
     requestOrbit();
   }
 
+  function placeDishAt(x, y) {
+    const direction = pickSphereDirection(modelCanvas, geometry, camera, x, y);
+    if (!direction) return;
+    dish.direction = direction;
+    placingDish = false;
+    rebuild();
+  }
+
   modelCanvas.addEventListener("pointerdown", event => {
     if (drag || event.button !== 0) return;
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
     modelCanvas.setPointerCapture(event.pointerId);
-    modelCanvas.classList.add("dragging");
   });
   window.addEventListener("pointermove", event => {
     if (drag?.id !== event.pointerId) return;
@@ -3956,14 +4251,23 @@ globalThis.BlockassoShapeView = (() => {
       stopDrag(event);
       return;
     }
-    rotate((drag.x - event.clientX) * .008, (event.clientY - drag.y) * .008);
+    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    drag.moved = true;
+    modelCanvas.classList.add("dragging");
+    rotate(-dx * .008, dy * .008);
     drag.x = event.clientX;
     drag.y = event.clientY;
   });
   function stopDrag(event) {
     if (!drag || (event.type !== "blur" && drag.id !== event.pointerId)) return;
+    const place = event.type === "pointerup" && !drag.moved && placingDish && hasDish() && !shapesPage.hidden;
     drag = null;
     modelCanvas.classList.remove("dragging");
+    if (place) {
+      const rect = modelCanvas.getBoundingClientRect();
+      placeDishAt(event.clientX - rect.left, event.clientY - rect.top);
+    }
   }
   for (const name of ["pointerup", "pointercancel", "blur"]) {
     window.addEventListener(name, stopDrag);
@@ -3985,6 +4289,12 @@ globalThis.BlockassoShapeView = (() => {
     "+": () => zoomBy(1.25), "-": () => zoomBy(.8), Home: resetCamera,
   };
   modelCanvas.addEventListener("keydown", event => {
+    if (placingDish && (event.key === "Escape" || event.key === "Enter")) {
+      event.preventDefault();
+      if (event.key === "Enter") placeDishAt(modelCanvas.clientWidth / 2, modelCanvas.clientHeight / 2);
+      else { placingDish = false; render(); }
+      return;
+    }
     if (event.ctrlKey || event.altKey || event.metaKey || !Object.hasOwn(cameraKeys, event.key)) return;
     event.preventDefault();
     cameraKeys[event.key]();
