@@ -246,11 +246,16 @@
             <canvas id="shape-grid" role="img" aria-label="Cuadrícula de la forma"></canvas>
           </div>
           <div class="shape-model" id="shape-model" hidden>
-            <div class="shape-rotation" role="group" aria-label="Girar la vista 3D">
+            <canvas id="shape-isometric" role="img" tabindex="0" aria-label="Vista 3D de los bloques" aria-describedby="shape-orbit-hint shape-orbit-keys"></canvas>
+            <div class="shape-orbit-controls" role="group" aria-label="Controles de la vista 3D">
               <button id="shape-turn-left" class="button neutral" type="button" aria-label="Girar a la izquierda" title="Girar a la izquierda">↶</button>
               <button id="shape-turn-right" class="button neutral" type="button" aria-label="Girar a la derecha" title="Girar a la derecha">↷</button>
+              <button id="shape-zoom-out" class="button neutral" type="button" aria-label="Alejar" title="Alejar">−</button>
+              <button id="shape-zoom-in" class="button neutral" type="button" aria-label="Acercar" title="Acercar">+</button>
+              <button id="shape-reset-view" class="button neutral shape-reset" type="button" aria-label="Restablecer la vista 3D">Restablecer</button>
             </div>
-            <canvas id="shape-isometric" role="img" aria-label="Vista isométrica de los bloques"></canvas>
+            <p class="shape-orbit-hint" id="shape-orbit-hint">Arrastra para girar · Rueda o +/− para acercar y alejar</p>
+            <p class="visually-hidden" id="shape-orbit-keys">Con el visor seleccionado, usa las flechas para girar, más y menos para el zoom e Inicio para restablecer la vista.</p>
           </div>
         </div>
         <footer class="artwork-footer shape-footer">

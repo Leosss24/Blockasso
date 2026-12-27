@@ -98,7 +98,7 @@ button:disabled { cursor: default; opacity: .44; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 
 .topbar { background: var(--topbar); border-bottom: 1px solid var(--border); }
-.topbar-inner, .workspace { width: min(100% - 72px, 1330px); margin-inline: auto; }
+.topbar-inner, .workspace { width: calc(100% - clamp(48px, 5.6vw, 144px)); margin-inline: auto; }
 .topbar-inner { min-height: 82px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .file-actions { display: flex; align-items: center; gap: 13px; }
 .brand h1 { font: 800 24px/1 ui-monospace, Consolas, monospace; }
@@ -117,7 +117,7 @@ button:disabled { cursor: default; opacity: .44; }
 .folder-icon::before { content: ""; position: absolute; width: 7px; height: 4px; top: -4px; left: -1.5px; border: 1.5px solid currentColor; border-bottom: 0; border-radius: 2px 2px 0 0; }
 
 .workspace { padding-block: 34px 40px; }
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 32%, 398px); gap: 22px; align-items: start; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 27%, 440px); gap: 22px; align-items: start; }
 .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; }
 .artwork { overflow: hidden; min-width: 0; }
 .artwork-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 20px 24px; }
@@ -134,8 +134,9 @@ button:disabled { cursor: default; opacity: .44; }
 .route-options button span { margin-right: 4px; font-size: 16px; line-height: 1; }
 
 .stage {
-  --stage-inset: 56px;
-  min-height: clamp(470px, 65svh, 672px);
+  --stage-height: max(470px, calc(100svh - 302px));
+  --stage-inset: 90px;
+  min-height: var(--stage-height);
   display: grid;
   place-items: center;
   padding: 38px 35px 36px 39px;
@@ -148,7 +149,7 @@ button:disabled { cursor: default; opacity: .44; }
 .empty-state { color: var(--muted); text-align: center; }
 .map {
   position: relative;
-  width: min(100%, calc(clamp(370px, 65svh, 636px) * var(--aspect) - var(--stage-inset) * var(--aspect)));
+  width: min(100% - 14px, calc((var(--stage-height) - var(--stage-inset)) * var(--aspect)));
   margin: 12px 0 0 14px;
 }
 .image-plane { position: relative; aspect-ratio: var(--aspect); outline: 1px solid var(--pixel-border); box-shadow: 0 8px 26px var(--map-shadow); cursor: crosshair; }
@@ -173,10 +174,10 @@ button:disabled { cursor: default; opacity: .44; }
   pointer-events: none;
 }
 
-.line { --tile-gap: 4px; --tile-padding: 3px; width: min(100%, 900px); display: grid; gap: 9px; min-width: 0; }
+.line { --tile-gap: 4px; --tile-padding: 3px; width: min(100%, clamp(900px, 56vw, 1500px)); display: grid; gap: 9px; min-width: 0; }
 .line-caption { font-size: 15px; font-weight: 660; text-align: center; }
 .line-strip { display: grid; justify-items: center; gap: 18px; min-width: 0; }
-.line-window { width: min(100%, 560px); min-width: 0; }
+.line-window { width: min(100%, clamp(560px, 30vw, 780px)); min-width: 0; }
 .line-run-labels { display: flex; justify-content: center; flex-wrap: wrap; gap: 5px 8px; }
 .line-run-label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; max-width: 100%; padding: 3px 8px; border: 1px solid var(--control-border); border-radius: 6px; background: var(--panel); font-size: 12px; }
 .line-run-label::before { content: ""; width: 8px; height: 8px; border: 1px solid var(--pixel-border); border-radius: 2px; background: var(--run-color); }
@@ -316,7 +317,7 @@ progress::-moz-progress-bar { background: var(--placed); }
 .shape-plane { position: relative; display: grid; justify-items: center; width: 100%; }
 .shape-plane canvas {
   display: block;
-  width: min(100%, var(--plane-width), calc(var(--plane-aspect) * min(500px, 58svh)));
+  width: min(100%, var(--plane-width), calc(var(--plane-aspect) * (var(--stage-height) - var(--stage-inset))));
   height: auto;
   image-rendering: pixelated;
   border: 1px solid var(--control-border);
@@ -326,10 +327,23 @@ progress::-moz-progress-bar { background: var(--placed); }
 .shape-axis { position: absolute; color: var(--muted); font: 11px ui-monospace, Consolas, monospace; pointer-events: none; }
 .shape-axis-horizontal { inset-block-start: -19px; }
 .shape-axis-vertical { inset-block-end: -18px; }
-.shape-model { position: relative; width: min(100%, 820px); }
-.shape-model canvas { width: 100%; height: auto; display: block; }
-.shape-rotation { position: absolute; inset: 0 0 auto auto; display: flex; gap: 6px; }
-.shape-rotation button { min-height: 34px; min-width: 34px; padding: 0; font-size: 19px; }
+.shape-model { position: relative; width: 100%; min-width: 0; }
+.shape-model canvas {
+  display: block; width: 100%; height: max(320px, calc(var(--stage-height) - var(--stage-inset)));
+  cursor: grab; touch-action: none; user-select: none;
+}
+.shape-model canvas.dragging { cursor: grabbing; }
+.shape-orbit-controls {
+  position: absolute; inset: 0 0 auto auto; display: flex; flex-wrap: wrap;
+  justify-content: flex-end; gap: 4px;
+}
+.shape-orbit-controls button { min-height: 34px; min-width: 34px; padding: 0; font-size: 19px; }
+.shape-orbit-controls .shape-reset { padding-inline: 8px; font-size: 12px; }
+.shape-orbit-hint {
+  position: absolute; inset: auto 0 0; margin-inline: auto; width: fit-content; max-width: 100%;
+  padding: 4px 8px; border-radius: 6px; background: var(--input); color: var(--muted);
+  font-size: 11px; text-align: center; pointer-events: none;
+}
 .shape-footer { font-variant-numeric: tabular-nums; }
 .shape-footer span:first-child { color: var(--emphasis); font-weight: 650; }
 .shape-dimension, .shape-direction { display: flex; margin-top: 14px; }
@@ -366,19 +380,20 @@ progress::-moz-progress-bar { background: var(--placed); }
   .topbar-inner, .workspace { width: calc(100% - 40px); }
   .layout { gap: 15px; }
   .artwork-heading { align-items: start; flex-wrap: wrap; gap: 12px; }
-  .stage { min-height: 405px; }
+  .stage { --stage-height: max(405px, calc(100svh - 302px)); }
   .artwork-footer { align-items: start; flex-wrap: wrap; }
 }
 
 @media (max-width: 760px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
-  .stage { --stage-inset: 45px; min-height: 0; padding: 25px 22px 24px 28px; }
+  .stage { --stage-height: clamp(320px, 62svh, 520px); --stage-inset: 54px; min-height: 0; padding: 25px 22px 24px 28px; }
   .line { min-height: 240px; align-content: center; }
   .workspace { padding-block: 18px 26px; }
   .topbar-inner { min-height: 68px; }
   .brand canvas { width: 146px; height: 20px; }
   .artwork-heading, .artwork-footer { padding-inline: 16px; }
   .shape-stage { padding-block: 36px; }
+  .shape-model canvas { height: clamp(245px, 72vw, 500px); }
 }
 
 @media (max-width: 700px) {

@@ -28,7 +28,7 @@ En **Avance**, abre **Marcar filas o columnas** para registrar bloques ya coloca
 
 En **2D** puedes construir círculos, semicírculos y arcos ajustando el radio entre 5 y 50 bloques. El ángulo inicial permite orientar el semicírculo o el arco, y la apertura define cuánto gira el arco.
 
-En **3D** puedes generar esferas, domos, toros, conos, cilindros y pirámides con dimensiones independientes en X, Y y Z. Gira la vista isométrica o elige un corte para ver el plano exacto. Los valores Y se cuentan desde la base.
+En **3D** puedes generar esferas, domos, toros, conos, cilindros y pirámides con dimensiones independientes en X, Y y Z. Arrastra la vista 3D para girar la cámara y usa la rueda o los botones de zoom para acercarte. Pulsa **Restablecer** para recuperar el encuadre inicial. Elige un corte para ver el plano exacto. Los valores Y se cuentan desde la base.
 
 La **Guía de colocación** indica los tramos de bloques de la fila o columna elegida. Todas las posiciones empiezan en 1 dentro de la forma.
 

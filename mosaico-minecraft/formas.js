@@ -2,7 +2,7 @@
 
 (() => {
   const { flatShape, volumeShape, slice, lineRuns } = BlockassoGeometry;
-  const { grid, isometric } = BlockassoShapeView;
+  const { grid, orbit } = BlockassoShapeView;
   const $ = id => document.getElementById(id);
   const number = new Intl.NumberFormat("es-ES");
   const names = {
@@ -15,6 +15,10 @@
   };
   const mosaicPage = $("mosaic-workspace");
   const shapesPage = $("shapes-workspace");
+  const modelCanvas = $("shape-isometric");
+  const initialCamera = { yaw: Math.PI / 4, pitch: Math.PI / 6, zoom: 1, offsetX: 0, offsetY: 0 };
+  const pitchLimit = 85 * Math.PI / 180;
+  const minZoom = .5, maxZoom = 5;
   const modeButtons = [...document.querySelectorAll("[data-mode]")];
   const dimensionButtons = [...document.querySelectorAll("[data-shape-mode]")];
   const viewButtons = [...document.querySelectorAll("[data-shape-view]")];
@@ -25,10 +29,12 @@
   let axis = "y";
   let layer = 1;
   let line = 1;
-  let turn = 0;
+  let camera = { ...initialCamera };
+  let drag;
   let geometry;
   let plane;
   let frame;
+  let orbitFrame = null;
 
   const is3D = () => dimension === "3d";
   const lineLimit = () => direction === "row" ? plane.height : plane.width;
@@ -104,7 +110,7 @@
       }
     }
 
-    if (model) isometric($("shape-isometric"), geometry, turn, axis, layer);
+    if (model) requestOrbit();
     else {
       $("shape-horizontal-axis").textContent = `${plane.columnAxis} →`;
       $("shape-vertical-axis").textContent = `${plane.rowAxis === "Y" ? "↑" : "↓"} ${plane.rowAxis}`;
@@ -224,7 +230,89 @@
     const index = Math.floor(position * lineLimit());
     setLine(row && plane.rowAxis === "Y" ? plane.height - index : index + 1);
   });
-  $("shape-turn-left").addEventListener("click", () => { turn = (turn + 3) % 4; render(); });
-  $("shape-turn-right").addEventListener("click", () => { turn = (turn + 1) % 4; render(); });
+  function requestOrbit() {
+    if (orbitFrame !== null) return;
+    orbitFrame = requestAnimationFrame(() => {
+      orbitFrame = null;
+      if (shapesPage.hidden || !is3D() || view !== "model") return;
+      orbit(modelCanvas, geometry, camera, axis, layer);
+      $("shape-zoom-out").disabled = camera.zoom <= minZoom;
+      $("shape-zoom-in").disabled = camera.zoom >= maxZoom;
+    });
+  }
+
+  function rotate(yaw, pitch = 0) {
+    camera.yaw = (camera.yaw + yaw) % (2 * Math.PI);
+    camera.pitch = Math.max(-pitchLimit, Math.min(pitchLimit, camera.pitch + pitch));
+    requestOrbit();
+  }
+
+  function zoomBy(factor, anchorX = 0, anchorY = 0) {
+    const zoom = Math.max(minZoom, Math.min(maxZoom, camera.zoom * factor));
+    const ratio = zoom / camera.zoom;
+    const limit = Math.max(0, zoom - 1) * .5;
+    const offset = (current, anchor) => Math.max(-limit, Math.min(limit, current * ratio + anchor * (1 - ratio)));
+    camera.offsetX = offset(camera.offsetX, anchorX);
+    camera.offsetY = offset(camera.offsetY, anchorY);
+    camera.zoom = zoom;
+    requestOrbit();
+  }
+
+  function resetCamera() {
+    camera = { ...initialCamera };
+    requestOrbit();
+  }
+
+  modelCanvas.addEventListener("pointerdown", event => {
+    if (drag || event.button !== 0) return;
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    modelCanvas.setPointerCapture(event.pointerId);
+    modelCanvas.classList.add("dragging");
+  });
+  window.addEventListener("pointermove", event => {
+    if (drag?.id !== event.pointerId) return;
+    if (!(event.buttons & 1)) {
+      stopDrag(event);
+      return;
+    }
+    rotate((drag.x - event.clientX) * .008, (event.clientY - drag.y) * .008);
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+  });
+  function stopDrag(event) {
+    if (!drag || (event.type !== "blur" && drag.id !== event.pointerId)) return;
+    drag = null;
+    modelCanvas.classList.remove("dragging");
+  }
+  for (const name of ["pointerup", "pointercancel", "blur"]) {
+    window.addEventListener(name, stopDrag);
+  }
+  modelCanvas.addEventListener("lostpointercapture", stopDrag);
+  modelCanvas.addEventListener("wheel", event => {
+    if (event.ctrlKey || !event.deltaY) return;
+    event.preventDefault();
+    const rect = modelCanvas.getBoundingClientRect();
+    const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
+    zoomBy(Math.exp(-event.deltaY * units * .0018),
+      (event.clientX - rect.left) / rect.width - .5, (event.clientY - rect.top) / rect.height - .5);
+  }, { passive: false });
+
+  const arrowStep = Math.PI / 12;
+  const cameraKeys = {
+    ArrowLeft: () => rotate(arrowStep), ArrowRight: () => rotate(-arrowStep),
+    ArrowUp: () => rotate(0, arrowStep), ArrowDown: () => rotate(0, -arrowStep),
+    "+": () => zoomBy(1.25), "-": () => zoomBy(.8), Home: resetCamera,
+  };
+  modelCanvas.addEventListener("keydown", event => {
+    if (event.ctrlKey || event.altKey || event.metaKey || !Object.hasOwn(cameraKeys, event.key)) return;
+    event.preventDefault();
+    cameraKeys[event.key]();
+  });
+  $("shape-turn-left").addEventListener("click", () => rotate(Math.PI / 2));
+  $("shape-turn-right").addEventListener("click", () => rotate(-Math.PI / 2));
+  $("shape-zoom-in").addEventListener("click", () => zoomBy(1.25));
+  $("shape-zoom-out").addEventListener("click", () => zoomBy(.8));
+  $("shape-reset-view").addEventListener("click", resetCamera);
+  new ResizeObserver(requestOrbit).observe(modelCanvas);
   $("theme").addEventListener("click", render);
 })();
