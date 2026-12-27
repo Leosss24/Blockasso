@@ -66,3 +66,15 @@ Los archivos de la interfaz están en `mosaico-minecraft`. Regenera con Node.js 
 ```powershell
 node .\mosaico-minecraft\compilar.mjs
 ```
+
+## Ejecutar las pruebas
+
+Desde la raíz del repositorio, con Node.js 22.12 o posterior, instala las dependencias de desarrollo y Chromium para Playwright.
+
+```sh
+npm ci
+npx playwright install --only-shell chromium
+npm test
+```
+
+`npm run test:geometry` comprueba la geometría, los recuentos, los cortes y los HTML generados. `npm run test:browser` comprueba el mosaico y el visor en Chromium. Playwright compila la guía en memoria y la sirve en un puerto local para cada ejecución.

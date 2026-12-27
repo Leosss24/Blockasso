@@ -1,0 +1,13 @@
+{
+  "name": "blockasso",
+  "private": true,
+  "scripts": {
+    "test": "npm run test:geometry && npm run test:browser",
+    "test:geometry": "node --test tests/geometria.test.mjs",
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "fast-check": "5.0.1"
+  }
+}
