@@ -13,7 +13,7 @@
     },
   };
   const settings = {
-    "2d": { type: "circle", radius: 12, start: 0, sweep: 120, filled: false },
+    "2d": { type: "circle", diameter: 25, radius: 12, start: 0, sweep: 120, filled: false },
     "3d": { type: "sphere", x: 25, y: 25, z: 25, hole: 40, sides: 0, filled: false },
   };
   const arcade = { profile: "round", span: 13, support: 8, wall: 2, archDepth: 3, archCount: 3, gap: 0 };
@@ -105,6 +105,8 @@
     $("shape-parts-field").hidden = !architectural;
     $("shape-column-turns-field").hidden = column.style !== "spiral";
     $("shape-column-trims").hidden = !column.trim;
+    $("shape-diameter-field").hidden = selected.type === "arc";
+    $("shape-radius-field").hidden = selected.type !== "arc";
     $("shape-angle-settings").hidden = selected.type !== "arc" && selected.type !== "semicircle";
     $("shape-angle-note").hidden = $("shape-angle-settings").hidden;
     $("shape-sweep-field").hidden = selected.type !== "arc";
@@ -381,15 +383,17 @@
     });
   }
 
-  function setRadius(input) {
+  function setPlanSize(key, input) {
     const config = settings["2d"];
-    config.radius = bounded(input, config.radius);
-    $("shape-radius").value = $("shape-radius-slider").value = config.radius;
+    config[key] = bounded(input, config[key]);
+    $(`shape-${key}`).value = $(`shape-${key}-slider`).value = config[key];
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => { if (!is3D()) rebuild(); });
   }
-  $("shape-radius").addEventListener("change", event => setRadius(event.target));
-  $("shape-radius-slider").addEventListener("input", event => setRadius(event.target));
+  for (const key of ["diameter", "radius"]) {
+    $(`shape-${key}`).addEventListener("change", event => setPlanSize(key, event.target));
+    $(`shape-${key}-slider`).addEventListener("input", event => setPlanSize(key, event.target));
+  }
 
   function setLayer(input) {
     layer = bounded(input, layer);

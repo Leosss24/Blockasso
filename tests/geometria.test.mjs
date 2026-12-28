@@ -60,15 +60,14 @@ test("los HTML publicable y portable corresponden al código fuente", async () =
   }
 });
 
-test("los círculos respetan el diámetro y los de radio 40 conservan su contorno", () => {
-  const circle = { type: "circle", radius: 40, filled: false };
+test("los círculos respetan el diámetro y el contorno de 81 bloques de ancho", () => {
+  const circle = { type: "circle", diameter: 81, filled: false };
   const thin = flatShape(circle);
   assert.equal(thin.count, 232);
   assert.equal(flatShape({ ...circle, joinBlocks: true }).count, 320);
   assert.equal(lineRuns(thin, "row", 1).count, 19);
-  fc.assert(fc.property(bounds(5, 250), fc.boolean(), fc.boolean(), (radius, filled, joinBlocks) => {
-    const shape = flatShape({ type: "circle", radius, filled, joinBlocks });
-    const diameter = 2 * radius + 1;
+  fc.assert(fc.property(bounds(10, 501), fc.boolean(), fc.boolean(), (diameter, filled, joinBlocks) => {
+    const shape = flatShape({ type: "circle", diameter, filled, joinBlocks });
     assert.equal(shape.width, diameter);
     assert.equal(shape.height, diameter);
     assert.equal(shape.count, sum(shape.data));
@@ -77,30 +76,42 @@ test("los círculos respetan el diámetro y los de radio 40 conservan su contorn
       assert.equal(shape.data[col], shape.data[(diameter - 1) * diameter + col]);
     }
     assertGuide(shape, "row", 1);
-    assertGuide(shape, "column", radius + 1);
+    assertGuide(shape, "column", Math.ceil(diameter / 2));
   }), { numRuns: 35 });
 });
 
 test("los semicírculos y arcos rotados conservan recuentos y guías válidos", () => {
   fc.assert(fc.property(bounds(5, 250), bounds(0, 359), bounds(1, 359), (radius, start, sweep) => {
-    for (const type of ["semicircle", "arc"]) {
-      const plane = flatShape({ type, radius, start, sweep, filled: false });
-      assert.ok(plane.count > 0 && plane.width <= 2 * radius + 1 && plane.height <= 2 * radius + 1);
+    const diameter = 2 * radius;
+    for (const [options, size] of [
+      [{ type: "semicircle", diameter }, diameter],
+      [{ type: "arc", radius, sweep }, 2 * radius + 1],
+    ]) {
+      const plane = flatShape({ ...options, start, filled: false });
+      assert.ok(plane.count > 0 && plane.width <= size && plane.height <= size);
       assert.equal(plane.count, sum(plane.data));
       assertGuide(plane, "row", Math.ceil(plane.height / 2));
       assertGuide(plane, "column", Math.ceil(plane.width / 2));
     }
   }), { numRuns: 35 });
-  const circle = flatShape({ type: "circle", radius: 250, filled: false });
+  const circle = flatShape({ type: "circle", diameter: 501, filled: false });
   const completeArc = flatShape({ type: "arc", radius: 250, start: 17, sweep: 360 });
   assert.deepEqual(completeArc, circle);
 });
 
+test("los semicírculos alineados parten por la mitad los diámetros pares e impares", () => {
+  fc.assert(fc.property(bounds(10, 501), fc.constantFrom(0, 90, 180, 270), fc.boolean(), (diameter, start, filled) => {
+    const plane = flatShape({ type: "semicircle", diameter, start, filled });
+    const horizontal = start % 180 === 0;
+    assert.equal(horizontal ? plane.width : plane.height, diameter);
+    assert.equal(horizontal ? plane.height : plane.width, Math.ceil(diameter / 2));
+  }), { numRuns: 35, examples: [[10, 0, true], [501, 90, false]] });
+});
+
 test("cada capa de un cilindro coincide con el círculo del mismo diámetro", () => {
-  fc.assert(fc.property(bounds(5, 50), fc.boolean(), fc.boolean(), (radius, filled, joinBlocks) => {
-    const size = 2 * radius + 1;
-    const circle = flatShape({ type: "circle", radius, filled, joinBlocks });
-    const cylinder = volumeShape({ type: "cylinder", x: size, y: 5, z: size, filled, joinBlocks });
+  fc.assert(fc.property(bounds(10, 101), fc.boolean(), fc.boolean(), (diameter, filled, joinBlocks) => {
+    const circle = flatShape({ type: "circle", diameter, filled, joinBlocks });
+    const cylinder = volumeShape({ type: "cylinder", x: diameter, y: 5, z: diameter, filled, joinBlocks });
     for (const layer of [1, 3, 5]) assert.deepEqual(slice(cylinder, "y", layer).data, circle.data);
   }), { numRuns: 25 });
 });

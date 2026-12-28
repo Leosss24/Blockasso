@@ -761,7 +761,14 @@ progress::-moz-progress-bar { background: var(--placed); }
             <select id="shape-kind"></select>
           </label>
           <div id="shape-2d-settings">
-            <div class="shape-field">
+            <div class="shape-field" id="shape-diameter-field">
+              <label for="shape-diameter">Diámetro en bloques</label>
+              <div class="shape-range">
+                <input id="shape-diameter-slider" type="range" min="10" max="501" value="25" aria-label="Ajustar diámetro">
+                <input id="shape-diameter" type="number" min="10" max="501" value="25">
+              </div>
+            </div>
+            <div class="shape-field" id="shape-radius-field" hidden>
               <label for="shape-radius">Radio en bloques</label>
               <div class="shape-range">
                 <input id="shape-radius-slider" type="range" min="5" max="250" value="12" aria-label="Ajustar radio">
@@ -1054,6 +1061,7 @@ globalThis.BlockassoLanguage = (() => {
     "Arrastra para girar · Rueda o +/− para acercar y alejar": "Drag to rotate · Scroll or use +/− to zoom",
     "Con el visor seleccionado, usa las flechas para girar, más y menos para el zoom e Inicio para restablecer la vista.":
       "With the viewer focused, use the arrows to rotate, plus and minus to zoom, and Home to reset the view.",
+    "Diámetro en bloques": "Diameter in blocks", "Ajustar diámetro": "Adjust diameter",
     "Radio en bloques": "Radius in blocks", "Ajustar radio": "Adjust radius", "Inicio (°)": "Start (°)", "Apertura (°)": "Sweep (°)",
     "0° apunta a la derecha y 90° hacia arriba.": "0° points right and 90° points up.",
     "Medidas en bloques": "Dimensions in blocks", "X · Ancho": "X · Width", "Y · Altura": "Y · Height", "Z · Fondo": "Z · Depth",
@@ -2749,28 +2757,32 @@ globalThis.BlockassoGeometry = (() => {
     return (first <= sweep + epsilon && last >= -epsilon) || last >= 360 - epsilon;
   }
 
-  function flatShape({ type, radius, start, sweep, filled, joinBlocks }) {
-    const size = radius * 2 + 1;
+  function flatShape({ type, diameter, radius, start, sweep, filled, joinBlocks }) {
+    const arc = type === "arc";
+    const size = arc ? radius * 2 + 1 : diameter ?? radius * 2 + 1;
+    const center = (size - 1) / 2;
     const profile = radialProfile(size, size);
-    const disk = (x, y) => Math.abs(x) <= radius && Math.abs(y) <= radius
-      && profile[(y + radius) * size + x + radius] <= 1 + epsilon;
+    const disk = (x, y) => Math.abs(x) <= center && Math.abs(y) <= center
+      && profile[(y + center) * size + x + center] <= 1 + epsilon;
     const angle = start * Math.PI / 180;
     const sin = Math.sin(angle), cos = Math.cos(angle);
     const reach = (Math.abs(sin) + Math.abs(cos)) / 2;
-    const half = (x, y) => disk(x, y) && x * sin + y * cos <= reach + epsilon;
+    // At even diameters the cut can lie between two rows. Keep only the row it enters.
+    const cut = reach + (size % 2 ? epsilon : -epsilon);
+    const half = (x, y) => disk(x, y) && x * sin + y * cos <= cut;
     const inside = type === "semicircle" ? half : disk;
     const neighbors = joinBlocks ? joinedSteps2D : steps2D;
     const cells = new Uint8Array(size * size);
-    const arc = type === "arc";
     let count = 0;
     let left = size, top = size, right = 0, bottom = 0;
 
-    for (let y = -radius; y <= radius; y++) {
-      for (let x = -radius; x <= radius; x++) {
+    for (let row = 0; row < size; row++) {
+      const y = row - center;
+      for (let col = 0; col < size; col++) {
+        const x = col - center;
         if (!inside(x, y)) continue;
         if ((arc || !filled) && !neighbors.some(([dx, dy]) => !inside(x + dx, y + dy))) continue;
         if (arc && !arcIntersectsCell(x, y, start, sweep)) continue;
-        const col = x + radius, row = y + radius;
         cells[row * size + col] = 1;
         left = Math.min(left, col);
         top = Math.min(top, row);
@@ -3661,7 +3673,7 @@ globalThis.BlockassoShapeView = (() => {
     },
   };
   const settings = {
-    "2d": { type: "circle", radius: 12, start: 0, sweep: 120, filled: false },
+    "2d": { type: "circle", diameter: 25, radius: 12, start: 0, sweep: 120, filled: false },
     "3d": { type: "sphere", x: 25, y: 25, z: 25, hole: 40, sides: 0, filled: false },
   };
   const arcade = { profile: "round", span: 13, support: 8, wall: 2, archDepth: 3, archCount: 3, gap: 0 };
@@ -3753,6 +3765,8 @@ globalThis.BlockassoShapeView = (() => {
     $("shape-parts-field").hidden = !architectural;
     $("shape-column-turns-field").hidden = column.style !== "spiral";
     $("shape-column-trims").hidden = !column.trim;
+    $("shape-diameter-field").hidden = selected.type === "arc";
+    $("shape-radius-field").hidden = selected.type !== "arc";
     $("shape-angle-settings").hidden = selected.type !== "arc" && selected.type !== "semicircle";
     $("shape-angle-note").hidden = $("shape-angle-settings").hidden;
     $("shape-sweep-field").hidden = selected.type !== "arc";
@@ -4029,15 +4043,17 @@ globalThis.BlockassoShapeView = (() => {
     });
   }
 
-  function setRadius(input) {
+  function setPlanSize(key, input) {
     const config = settings["2d"];
-    config.radius = bounded(input, config.radius);
-    $("shape-radius").value = $("shape-radius-slider").value = config.radius;
+    config[key] = bounded(input, config[key]);
+    $(`shape-${key}`).value = $(`shape-${key}-slider`).value = config[key];
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => { if (!is3D()) rebuild(); });
   }
-  $("shape-radius").addEventListener("change", event => setRadius(event.target));
-  $("shape-radius-slider").addEventListener("input", event => setRadius(event.target));
+  for (const key of ["diameter", "radius"]) {
+    $(`shape-${key}`).addEventListener("change", event => setPlanSize(key, event.target));
+    $(`shape-${key}-slider`).addEventListener("input", event => setPlanSize(key, event.target));
+  }
 
   function setLayer(input) {
     layer = bounded(input, layer);

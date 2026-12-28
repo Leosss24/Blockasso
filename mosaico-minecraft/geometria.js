@@ -50,28 +50,32 @@ globalThis.BlockassoGeometry = (() => {
     return (first <= sweep + epsilon && last >= -epsilon) || last >= 360 - epsilon;
   }
 
-  function flatShape({ type, radius, start, sweep, filled, joinBlocks }) {
-    const size = radius * 2 + 1;
+  function flatShape({ type, diameter, radius, start, sweep, filled, joinBlocks }) {
+    const arc = type === "arc";
+    const size = arc ? radius * 2 + 1 : diameter ?? radius * 2 + 1;
+    const center = (size - 1) / 2;
     const profile = radialProfile(size, size);
-    const disk = (x, y) => Math.abs(x) <= radius && Math.abs(y) <= radius
-      && profile[(y + radius) * size + x + radius] <= 1 + epsilon;
+    const disk = (x, y) => Math.abs(x) <= center && Math.abs(y) <= center
+      && profile[(y + center) * size + x + center] <= 1 + epsilon;
     const angle = start * Math.PI / 180;
     const sin = Math.sin(angle), cos = Math.cos(angle);
     const reach = (Math.abs(sin) + Math.abs(cos)) / 2;
-    const half = (x, y) => disk(x, y) && x * sin + y * cos <= reach + epsilon;
+    // At even diameters the cut can lie between two rows. Keep only the row it enters.
+    const cut = reach + (size % 2 ? epsilon : -epsilon);
+    const half = (x, y) => disk(x, y) && x * sin + y * cos <= cut;
     const inside = type === "semicircle" ? half : disk;
     const neighbors = joinBlocks ? joinedSteps2D : steps2D;
     const cells = new Uint8Array(size * size);
-    const arc = type === "arc";
     let count = 0;
     let left = size, top = size, right = 0, bottom = 0;
 
-    for (let y = -radius; y <= radius; y++) {
-      for (let x = -radius; x <= radius; x++) {
+    for (let row = 0; row < size; row++) {
+      const y = row - center;
+      for (let col = 0; col < size; col++) {
+        const x = col - center;
         if (!inside(x, y)) continue;
         if ((arc || !filled) && !neighbors.some(([dx, dy]) => !inside(x + dx, y + dy))) continue;
         if (arc && !arcIntersectsCell(x, y, start, sweep)) continue;
-        const col = x + radius, row = y + radius;
         cells[row * size + col] = 1;
         left = Math.min(left, col);
         top = Math.min(top, row);

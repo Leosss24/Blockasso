@@ -1,8 +1,8 @@
 import { canvasImage, expect, openShapes, setNumber, test } from "./fixture.mjs";
 
-test("el círculo de radio 40 permite alternar los bloques de unión y conserva la selección", async ({ page }) => {
+test("el círculo de diámetro 81 permite alternar los bloques de unión y conserva la selección", async ({ page }) => {
   await openShapes(page);
-  await setNumber(page, "shape-radius", 40);
+  await setNumber(page, "shape-diameter", 81);
   await expect(page.locator("#shape-dimensions")).toHaveText("81 columnas × 81 filas");
   await expect(page.locator("#shape-total")).toHaveText("232 bloques en total");
   await setNumber(page, "shape-line", 14);
@@ -17,9 +17,32 @@ test("el círculo de radio 40 permite alternar los bloques de unión y conserva 
   await expect(page.locator("#shape-join-blocks")).toBeChecked();
 });
 
+test("círculo y semicírculo usan diámetro exacto y el arco mantiene su control de radio", async ({ page }) => {
+  await openShapes(page);
+  const kind = page.locator("#shape-kind");
+  await expect(page.getByLabel("Diámetro en bloques")).toHaveValue("25");
+  await expect(page.locator("#shape-radius-field")).toBeHidden();
+  await setNumber(page, "shape-diameter", 40);
+  await expect(page.locator("#shape-dimensions")).toHaveText("40 columnas × 40 filas");
+  await expect(page.locator("#shape-diameter-slider")).toHaveValue("40");
+  await kind.selectOption("semicircle");
+  await expect(page.locator("#shape-dimensions")).toHaveText("40 columnas × 20 filas");
+  await kind.selectOption("arc");
+  await expect(page.getByLabel("Radio en bloques")).toBeVisible();
+  await expect(page.locator("#shape-diameter-field")).toBeHidden();
+  await setNumber(page, "shape-radius", 25);
+  await setNumber(page, "shape-sweep", 360);
+  await expect(page.locator("#shape-dimensions")).toHaveText("51 columnas × 51 filas");
+  await page.locator("#language").selectOption("en");
+  await expect(page.getByLabel("Radius in blocks")).toHaveValue("25");
+  await kind.selectOption("circle");
+  await expect(page.getByLabel("Diameter in blocks")).toHaveValue("40");
+  await expect(page.locator("#shape-dimensions")).toHaveText("40 columns × 40 rows");
+});
+
 test("el zoom 2D conserva el bloque bajo el puntero y arrastrar desplaza la cuadrícula", async ({ page }) => {
   await openShapes(page);
-  await setNumber(page, "shape-radius", 250);
+  await setNumber(page, "shape-diameter", 501);
   await page.locator("#shape-fill").selectOption("true");
   await expect(page.locator("#shape-dimensions")).toHaveText("501 columnas × 501 filas");
   const canvas = page.locator("#shape-grid");

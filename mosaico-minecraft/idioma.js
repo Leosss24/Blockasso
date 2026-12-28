@@ -120,6 +120,7 @@ globalThis.BlockassoLanguage = (() => {
     "Arrastra para girar · Rueda o +/− para acercar y alejar": "Drag to rotate · Scroll or use +/− to zoom",
     "Con el visor seleccionado, usa las flechas para girar, más y menos para el zoom e Inicio para restablecer la vista.":
       "With the viewer focused, use the arrows to rotate, plus and minus to zoom, and Home to reset the view.",
+    "Diámetro en bloques": "Diameter in blocks", "Ajustar diámetro": "Adjust diameter",
     "Radio en bloques": "Radius in blocks", "Ajustar radio": "Adjust radius", "Inicio (°)": "Start (°)", "Apertura (°)": "Sweep (°)",
     "0° apunta a la derecha y 90° hacia arriba.": "0° points right and 90° points up.",
     "Medidas en bloques": "Dimensions in blocks", "X · Ancho": "X · Width", "Y · Altura": "Y · Height", "Z · Fondo": "Z · Depth",
