@@ -115,11 +115,19 @@
     $("shape-kind").value = selected.type;
     $("shape-fill").value = String(selected.filled);
     if (is3D() && selected.type !== "arcade") {
-      const size = selected.type === "column" ? column : selected;
-      for (const axis of ["x", "y", "z"]) {
+      const { type, sides } = selected;
+      const size = type === "column" ? column : selected;
+      const round = ["sphere", "cylinder", "cone"].includes(type) || (type === "dome" && !sides);
+      const labels = {
+        x: type === "torus" ? "X · Diámetro exterior" : round ? "X · Diámetro" : "X · Ancho",
+        y: type === "sphere" ? "Y · Diámetro" : "Y · Altura",
+        z: type === "torus" ? "Z · Diámetro exterior" : round ? "Z · Diámetro" : "Z · Fondo",
+      };
+      for (const [axis, label] of Object.entries(labels)) {
         const input = $(`shape-${axis}`);
-        input.min = selected.type === "column" && axis !== "y" ? 2 : 3;
+        input.min = type === "column" && axis !== "y" ? 2 : 3;
         input.value = size[axis];
+        $(`shape-${axis}-label`).textContent = t(label);
       }
     }
     if (selected.type === "arcade") syncArcRise();
@@ -340,6 +348,7 @@
   }
   $("shape-dome-sides").addEventListener("change", event => {
     settings["3d"].sides = Number(event.target.value);
+    geometryOptions();
     rebuild();
   });
   for (const [id, key] of Object.entries(archFields)) {

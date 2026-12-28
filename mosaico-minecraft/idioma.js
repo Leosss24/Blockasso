@@ -124,6 +124,8 @@ globalThis.BlockassoLanguage = (() => {
     "Radio en bloques": "Radius in blocks", "Ajustar radio": "Adjust radius", "Inicio (°)": "Start (°)", "Apertura (°)": "Sweep (°)",
     "0° apunta a la derecha y 90° hacia arriba.": "0° points right and 90° points up.",
     "Medidas en bloques": "Dimensions in blocks", "X · Ancho": "X · Width", "Y · Altura": "Y · Height", "Z · Fondo": "Z · Depth",
+    "X · Diámetro": "X · Diameter", "Y · Diámetro": "Y · Diameter", "Z · Diámetro": "Z · Diameter",
+    "X · Diámetro exterior": "X · Outer diameter", "Z · Diámetro exterior": "Z · Outer diameter",
     "Abertura del toro (%)": "Torus opening (%)", "Construcción": "Construction",
     Hueca: "Hollow", Maciza: "Solid", Contorno: "Outline", Relleno: "Filled",
     "Bloques de unión": "Connecting blocks",

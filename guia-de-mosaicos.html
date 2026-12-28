@@ -783,9 +783,9 @@ progress::-moz-progress-bar { background: var(--placed); }
           </div>
           <div id="shape-3d-settings" hidden>
             <div class="shape-fields" id="shape-size-fields" aria-label="Medidas en bloques">
-              <label for="shape-x">X · Ancho<input id="shape-x" type="number" min="3" max="101" value="25"></label>
-              <label for="shape-y">Y · Altura<input id="shape-y" type="number" min="3" max="101" value="25"></label>
-              <label for="shape-z">Z · Fondo<input id="shape-z" type="number" min="3" max="101" value="25"></label>
+              <label for="shape-x"><span id="shape-x-label">X · Ancho</span><input id="shape-x" type="number" min="3" max="101" value="25"></label>
+              <label for="shape-y"><span id="shape-y-label">Y · Altura</span><input id="shape-y" type="number" min="3" max="101" value="25"></label>
+              <label for="shape-z"><span id="shape-z-label">Z · Fondo</span><input id="shape-z" type="number" min="3" max="101" value="25"></label>
             </div>
             <label class="shape-field" id="shape-hole-field" for="shape-hole" hidden>Abertura del toro (%)
               <input id="shape-hole" type="number" min="10" max="75" value="40">
@@ -1065,6 +1065,8 @@ globalThis.BlockassoLanguage = (() => {
     "Radio en bloques": "Radius in blocks", "Ajustar radio": "Adjust radius", "Inicio (°)": "Start (°)", "Apertura (°)": "Sweep (°)",
     "0° apunta a la derecha y 90° hacia arriba.": "0° points right and 90° points up.",
     "Medidas en bloques": "Dimensions in blocks", "X · Ancho": "X · Width", "Y · Altura": "Y · Height", "Z · Fondo": "Z · Depth",
+    "X · Diámetro": "X · Diameter", "Y · Diámetro": "Y · Diameter", "Z · Diámetro": "Z · Diameter",
+    "X · Diámetro exterior": "X · Outer diameter", "Z · Diámetro exterior": "Z · Outer diameter",
     "Abertura del toro (%)": "Torus opening (%)", "Construcción": "Construction",
     Hueca: "Hollow", Maciza: "Solid", Contorno: "Outline", Relleno: "Filled",
     "Bloques de unión": "Connecting blocks",
@@ -3775,11 +3777,19 @@ globalThis.BlockassoShapeView = (() => {
     $("shape-kind").value = selected.type;
     $("shape-fill").value = String(selected.filled);
     if (is3D() && selected.type !== "arcade") {
-      const size = selected.type === "column" ? column : selected;
-      for (const axis of ["x", "y", "z"]) {
+      const { type, sides } = selected;
+      const size = type === "column" ? column : selected;
+      const round = ["sphere", "cylinder", "cone"].includes(type) || (type === "dome" && !sides);
+      const labels = {
+        x: type === "torus" ? "X · Diámetro exterior" : round ? "X · Diámetro" : "X · Ancho",
+        y: type === "sphere" ? "Y · Diámetro" : "Y · Altura",
+        z: type === "torus" ? "Z · Diámetro exterior" : round ? "Z · Diámetro" : "Z · Fondo",
+      };
+      for (const [axis, label] of Object.entries(labels)) {
         const input = $(`shape-${axis}`);
-        input.min = selected.type === "column" && axis !== "y" ? 2 : 3;
+        input.min = type === "column" && axis !== "y" ? 2 : 3;
         input.value = size[axis];
+        $(`shape-${axis}-label`).textContent = t(label);
       }
     }
     if (selected.type === "arcade") syncArcRise();
@@ -4000,6 +4010,7 @@ globalThis.BlockassoShapeView = (() => {
   }
   $("shape-dome-sides").addEventListener("change", event => {
     settings["3d"].sides = Number(event.target.value);
+    geometryOptions();
     rebuild();
   });
   for (const [id, key] of Object.entries(archFields)) {

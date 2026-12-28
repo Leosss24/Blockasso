@@ -80,6 +80,29 @@ test("los domos ofrecen todas las bases y los cortes siguen el eje seleccionado"
   await expect(page.locator("#shape-grid")).toBeVisible();
 });
 
+test("las etiquetas 3D muestran el diámetro en los ejes redondos", async ({ page }) => {
+  await openShapes(page, true);
+  const kind = page.locator("#shape-kind");
+  const labels = page.locator("#shape-size-fields label");
+  await expect(labels).toHaveText(["X · Diámetro", "Y · Diámetro", "Z · Diámetro"]);
+  await setNumber(page, "shape-x", 20);
+  await setNumber(page, "shape-y", 16);
+  await setNumber(page, "shape-z", 18);
+  await expect(page.locator("#shape-dimensions")).toHaveText("X 20 × Y 16 × Z 18");
+  for (const type of ["cylinder", "cone", "dome"]) {
+    await kind.selectOption(type);
+    await expect(labels).toHaveText(["X · Diámetro", "Y · Altura", "Z · Diámetro"]);
+  }
+  await page.locator("#shape-dome-sides").selectOption("6");
+  await expect(labels).toHaveText(["X · Ancho", "Y · Altura", "Z · Fondo"]);
+  await kind.selectOption("torus");
+  await expect(labels).toHaveText(["X · Diámetro exterior", "Y · Altura", "Z · Diámetro exterior"]);
+  await page.locator("#language").selectOption("en");
+  await expect(labels).toHaveText(["X · Outer diameter", "Y · Height", "Z · Outer diameter"]);
+  await kind.selectOption("column");
+  await expect(labels).toHaveText(["X · Width", "Y · Height", "Z · Depth"]);
+});
+
 test("la arcada compacta muestra recuentos, losas y la orientación de las escaleras", async ({ page }) => {
   await openShapes(page, true);
   await page.locator("#shape-kind").selectOption("arcade");
