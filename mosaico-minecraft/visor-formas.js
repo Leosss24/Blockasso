@@ -1,7 +1,7 @@
 "use strict";
 
 globalThis.BlockassoShapeView = (() => {
-  const { blockParts, subcells } = BlockassoGeometry;
+  const { blockParts, lineRuns, subcells } = BlockassoGeometry;
   function resizeCanvas(canvas, width, height) {
     const density = Math.min(devicePixelRatio || 1, 2, Math.sqrt(4_000_000 / (width * height)));
     const pixelWidth = Math.round(width * density), pixelHeight = Math.round(height * density);
@@ -116,6 +116,63 @@ globalThis.BlockassoShapeView = (() => {
       ctx.lineTo(screenX(lastX), py);
     }
     ctx.stroke();
+  }
+
+  function labelPlanRuns(overlay, canvas, plane, direction, line, layout) {
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    const { x, y } = layout ?? { x: 0, y: 0 };
+    const cellWidth = layout?.scale ?? width / plane.width;
+    const cellHeight = layout?.scale ?? height / plane.height;
+    const cellSize = Math.min(cellWidth, cellHeight);
+    overlay.replaceChildren();
+    if (cellSize < 6) return;
+
+    overlay.style.left = `${canvas.offsetLeft + canvas.clientLeft}px`;
+    overlay.style.top = `${canvas.offsetTop + canvas.clientTop}px`;
+    overlay.style.width = `${width}px`;
+    overlay.style.height = `${height}px`;
+    const compact = cellSize < 19;
+    overlay.classList.toggle("compact", compact);
+
+    const row = direction === "row";
+    const reversed = plane.rowAxis === "Y";
+    const cross = row
+      ? y + (reversed ? plane.height - line + .5 : line - .5) * cellHeight
+      : x + (line - .5) * cellWidth;
+    const crossLimit = row ? height : width;
+    if (cross < 0 || cross >= crossLimit) return;
+
+    const alongStart = row ? x : y;
+    const alongSize = row ? cellWidth : cellHeight;
+    const alongLimit = row ? width : height;
+    const { ranges } = lineRuns(plane, direction, line);
+    if (!row && reversed) ranges.reverse();
+    let previousEnd = -2;
+    for (const [first, last] of ranges) {
+      const start = !row && reversed ? plane.height - last : first - 1;
+      const end = !row && reversed ? plane.height - first + 1 : last;
+      const visibleStart = Math.max(0, alongStart + start * alongSize);
+      const visibleEnd = Math.min(alongLimit, alongStart + end * alongSize);
+      if (visibleEnd - visibleStart < 3) continue;
+
+      const count = String(last - first + 1);
+      const badgeWidth = compact ? 7 * count.length + 4 : 8 * count.length + 10;
+      const badgeHeight = compact ? 13 : 18;
+      const halfAlong = (row ? badgeWidth : badgeHeight) / 2;
+      const halfCross = (row ? badgeHeight : badgeWidth) / 2;
+      const center = Math.max(halfAlong, Math.min(alongLimit - halfAlong, (visibleStart + visibleEnd) / 2));
+      if (center - halfAlong < previousEnd + 2) continue;
+      previousEnd = center + halfAlong;
+      const crossCenter = Math.max(halfCross, Math.min(crossLimit - halfCross, cross));
+
+      const badge = document.createElement("span");
+      badge.textContent = count;
+      badge.style.width = `${badgeWidth}px`;
+      badge.style.height = `${badgeHeight}px`;
+      badge.style.left = `${row ? center : crossCenter}px`;
+      badge.style.top = `${row ? crossCenter : center}px`;
+      overlay.append(badge);
+    }
   }
 
   const surfaces = new WeakMap();
@@ -347,5 +404,5 @@ globalThis.BlockassoShapeView = (() => {
     }
   }
 
-  return { grid, orbit, planeLayout, pickSphereDirection };
+  return { grid, labelPlanRuns, orbit, planeLayout, pickSphereDirection };
 })();

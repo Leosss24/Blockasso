@@ -2,7 +2,7 @@
 
 (() => {
   const { flatShape, volumeShape, slice, lineRuns, blockParts } = BlockassoGeometry;
-  const { grid, orbit, planeLayout, pickSphereDirection } = BlockassoShapeView;
+  const { grid, labelPlanRuns, orbit, planeLayout, pickSphereDirection } = BlockassoShapeView;
   const { t, number, percent } = BlockassoLanguage;
   const $ = id => document.getElementById(id);
   const names = {
@@ -25,6 +25,7 @@
   const shapesPage = $("shapes-workspace");
   const modelCanvas = $("shape-isometric");
   const planCanvas = $("shape-grid");
+  const planCounts = $("shape-plan-counts");
   const joinBlocks = $("shape-join-blocks");
   const useParts = $("shape-use-parts");
   const deathStar = $("shape-death-star");
@@ -224,8 +225,7 @@
     else {
       $("shape-horizontal-axis").textContent = `${plane.columnAxis} →`;
       $("shape-vertical-axis").textContent = `${plane.rowAxis === "Y" ? "↑" : "↓"} ${plane.rowAxis}`;
-      if (is3D()) grid(planCanvas, plane, direction, line);
-      else requestPlan();
+      requestPlan();
     }
     paintGuide();
   }
@@ -457,9 +457,11 @@
     if (planFrame !== null) return;
     planFrame = requestAnimationFrame(() => {
       planFrame = null;
-      if (shapesPage.hidden || is3D() || !plane) return;
-      const layout = planeLayout(planCanvas, plane, planCamera);
+      if (shapesPage.hidden || $("shape-plane").hidden || !plane) return;
+      const layout = is3D() ? undefined : planeLayout(planCanvas, plane, planCamera);
       grid(planCanvas, plane, direction, line, layout);
+      labelPlanRuns(planCounts, planCanvas, plane, direction, line, layout);
+      if (!layout) return;
       $("shape-plan-scale").textContent = percent(layout.zoom);
       $("shape-plan-out").disabled = layout.zoom <= 1;
       $("shape-plan-in").disabled = layout.zoom >= layout.maxZoom;

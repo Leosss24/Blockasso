@@ -44,7 +44,7 @@ En **Esfera**, la opción **Estrella de la Muerte** añade un rebaje circular. A
 
 El selector **Material** cambia el acabado del visor 3D con texturas pixeladas originales. En el plano, los colores permiten distinguir las piezas de construcción.
 
-La **Guía de colocación** indica los tramos de bloques de la fila o columna elegida. Todas las posiciones empiezan en 1 dentro de la forma.
+Cada tramo resaltado de la fila o columna elegida muestra su número de bloques en el plano. La **Guía de colocación** lista todos los tramos con sus coordenadas, incluso si al alejar el plano falta espacio para alguna cifra. Todas las posiciones empiezan en 1 dentro de la forma.
 
 ## Usar los atajos desde Minecraft
 

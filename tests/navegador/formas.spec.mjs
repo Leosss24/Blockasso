@@ -40,6 +40,37 @@ test("círculo y semicírculo usan diámetro exacto y el arco mantiene su contro
   await expect(page.locator("#shape-dimensions")).toHaveText("40 columns × 40 rows");
 });
 
+test("el plano numera los tramos de la fila o columna elegida", async ({ page }) => {
+  await openShapes(page);
+  const counts = page.locator("#shape-plan-counts span");
+  await setNumber(page, "shape-diameter", 20);
+  await setNumber(page, "shape-line", 1);
+  await expect(counts).toHaveText(["10"]);
+  await setNumber(page, "shape-line", 2);
+  await expect(counts).toHaveText(["2", "2"]);
+  await setNumber(page, "shape-line", 3);
+  await expect(counts).toHaveText(["1", "1"]);
+  const left = await counts.first().boundingBox();
+  const right = await counts.last().boundingBox();
+  expect(left.x + left.width).toBeLessThan(right.x);
+  expect(left.y).toBeCloseTo(right.y);
+
+  await page.locator('[data-shape-direction="column"]').click();
+  await setNumber(page, "shape-line", 2);
+  await expect(counts).toHaveText(["2", "2"]);
+  const top = await counts.first().boundingBox();
+  const bottom = await counts.last().boundingBox();
+  expect(top.y + top.height).toBeLessThan(bottom.y);
+  expect(top.x).toBeCloseTo(bottom.x);
+
+  await page.locator("#shape-fill").selectOption("true");
+  await setNumber(page, "shape-line", 10);
+  await expect(counts).toHaveText(["20"]);
+  await page.locator("#shape-plan-in").click({ clickCount: 2 });
+  await expect(page.locator("#shape-plan-scale")).toHaveText(/225/);
+  await expect(counts).toHaveText(["20"]);
+});
+
 test("el zoom 2D conserva el bloque bajo el puntero y arrastrar desplaza la cuadrícula", async ({ page }) => {
   await openShapes(page);
   await setNumber(page, "shape-diameter", 501);
@@ -121,6 +152,18 @@ test("la arcada compacta muestra recuentos, losas y la orientación de las escal
   }
   expect(pieces.join(" ")).toMatch(/Losa (inferior|superior)/);
   expect(pieces.join(" ")).toMatch(/Escalera (normal|invertida) · X[+−]/);
+  const counts = page.locator("#shape-plan-counts span");
+  await expect(counts).toHaveText(["3", "3"]);
+  await page.locator('[data-shape-direction="column"]').click();
+  const middleColumn = page.locator("#shape-runs li");
+  await expect(middleColumn).toHaveCount(2);
+  await expect(middleColumn.first()).toContainText("Y 1–5");
+  await expect(counts).toHaveText(["1", "5"]);
+  const canvas = await page.locator("#shape-grid").boundingBox();
+  const slab = await counts.first().boundingBox();
+  const pillar = await counts.last().boundingBox();
+  expect(slab.y + slab.height / 2).toBeCloseTo(canvas.y + 1 + (canvas.height - 2) * 1.5 / 7, 0);
+  expect(pillar.y + pillar.height / 2).toBeCloseTo(canvas.y + 1 + (canvas.height - 2) * 4.5 / 7, 0);
   await page.locator("#shape-use-parts").uncheck();
   await expect(page.locator("#shape-materials")).toBeHidden();
   await setNumber(page, "shape-arch-gap", 3);

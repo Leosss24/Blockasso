@@ -354,6 +354,13 @@ progress::-moz-progress-bar { background: var(--placed); }
   cursor: grab; touch-action: none; user-select: none;
 }
 .shape-plane.zoomable canvas.dragging { cursor: grabbing; }
+.shape-plan-counts { position: absolute; overflow: hidden; pointer-events: none; }
+.shape-plan-counts span {
+  position: absolute; display: grid; place-items: center; transform: translate(-50%, -50%);
+  border-radius: 4px; background: #23332a; color: #fff9eb;
+  box-shadow: 0 1px 2px #16221980; font: 800 12px/1 ui-monospace, Consolas, monospace;
+}
+.shape-plan-counts.compact span { font-size: 11px; }
 .shape-plan-controls { display: flex; align-items: center; gap: 5px; }
 .shape-plan-controls button { min-width: 34px; min-height: 34px; padding-inline: 8px; }
 .shape-plan-controls output { min-width: 48px; color: var(--muted); font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
@@ -723,6 +730,7 @@ progress::-moz-progress-bar { background: var(--placed); }
             <span class="shape-axis shape-axis-horizontal" id="shape-horizontal-axis" aria-hidden="true"></span>
             <span class="shape-axis shape-axis-vertical" id="shape-vertical-axis" aria-hidden="true"></span>
             <canvas id="shape-grid" role="img" aria-label="Cuadrícula de la forma"></canvas>
+            <div class="shape-plan-counts" id="shape-plan-counts" aria-hidden="true"></div>
             <p class="shape-orbit-hint" id="shape-plan-hint" hidden>Arrastra para desplazar · Rueda o +/− para acercar y alejar</p>
             <p class="visually-hidden" id="shape-plan-keys">Con el plano seleccionado, usa las flechas para desplazar, más y menos para el zoom e Inicio para encuadrar.</p>
           </div>
@@ -3310,7 +3318,7 @@ globalThis.BlockassoMaterials = (() => {
 "use strict";
 
 globalThis.BlockassoShapeView = (() => {
-  const { blockParts, subcells } = BlockassoGeometry;
+  const { blockParts, lineRuns, subcells } = BlockassoGeometry;
   function resizeCanvas(canvas, width, height) {
     const density = Math.min(devicePixelRatio || 1, 2, Math.sqrt(4_000_000 / (width * height)));
     const pixelWidth = Math.round(width * density), pixelHeight = Math.round(height * density);
@@ -3425,6 +3433,63 @@ globalThis.BlockassoShapeView = (() => {
       ctx.lineTo(screenX(lastX), py);
     }
     ctx.stroke();
+  }
+
+  function labelPlanRuns(overlay, canvas, plane, direction, line, layout) {
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    const { x, y } = layout ?? { x: 0, y: 0 };
+    const cellWidth = layout?.scale ?? width / plane.width;
+    const cellHeight = layout?.scale ?? height / plane.height;
+    const cellSize = Math.min(cellWidth, cellHeight);
+    overlay.replaceChildren();
+    if (cellSize < 6) return;
+
+    overlay.style.left = `${canvas.offsetLeft + canvas.clientLeft}px`;
+    overlay.style.top = `${canvas.offsetTop + canvas.clientTop}px`;
+    overlay.style.width = `${width}px`;
+    overlay.style.height = `${height}px`;
+    const compact = cellSize < 19;
+    overlay.classList.toggle("compact", compact);
+
+    const row = direction === "row";
+    const reversed = plane.rowAxis === "Y";
+    const cross = row
+      ? y + (reversed ? plane.height - line + .5 : line - .5) * cellHeight
+      : x + (line - .5) * cellWidth;
+    const crossLimit = row ? height : width;
+    if (cross < 0 || cross >= crossLimit) return;
+
+    const alongStart = row ? x : y;
+    const alongSize = row ? cellWidth : cellHeight;
+    const alongLimit = row ? width : height;
+    const { ranges } = lineRuns(plane, direction, line);
+    if (!row && reversed) ranges.reverse();
+    let previousEnd = -2;
+    for (const [first, last] of ranges) {
+      const start = !row && reversed ? plane.height - last : first - 1;
+      const end = !row && reversed ? plane.height - first + 1 : last;
+      const visibleStart = Math.max(0, alongStart + start * alongSize);
+      const visibleEnd = Math.min(alongLimit, alongStart + end * alongSize);
+      if (visibleEnd - visibleStart < 3) continue;
+
+      const count = String(last - first + 1);
+      const badgeWidth = compact ? 7 * count.length + 4 : 8 * count.length + 10;
+      const badgeHeight = compact ? 13 : 18;
+      const halfAlong = (row ? badgeWidth : badgeHeight) / 2;
+      const halfCross = (row ? badgeHeight : badgeWidth) / 2;
+      const center = Math.max(halfAlong, Math.min(alongLimit - halfAlong, (visibleStart + visibleEnd) / 2));
+      if (center - halfAlong < previousEnd + 2) continue;
+      previousEnd = center + halfAlong;
+      const crossCenter = Math.max(halfCross, Math.min(crossLimit - halfCross, cross));
+
+      const badge = document.createElement("span");
+      badge.textContent = count;
+      badge.style.width = `${badgeWidth}px`;
+      badge.style.height = `${badgeHeight}px`;
+      badge.style.left = `${row ? center : crossCenter}px`;
+      badge.style.top = `${row ? crossCenter : center}px`;
+      overlay.append(badge);
+    }
   }
 
   const surfaces = new WeakMap();
@@ -3656,7 +3721,7 @@ globalThis.BlockassoShapeView = (() => {
     }
   }
 
-  return { grid, orbit, planeLayout, pickSphereDirection };
+  return { grid, labelPlanRuns, orbit, planeLayout, pickSphereDirection };
 })();
 </script>
   <script>
@@ -3664,7 +3729,7 @@ globalThis.BlockassoShapeView = (() => {
 
 (() => {
   const { flatShape, volumeShape, slice, lineRuns, blockParts } = BlockassoGeometry;
-  const { grid, orbit, planeLayout, pickSphereDirection } = BlockassoShapeView;
+  const { grid, labelPlanRuns, orbit, planeLayout, pickSphereDirection } = BlockassoShapeView;
   const { t, number, percent } = BlockassoLanguage;
   const $ = id => document.getElementById(id);
   const names = {
@@ -3687,6 +3752,7 @@ globalThis.BlockassoShapeView = (() => {
   const shapesPage = $("shapes-workspace");
   const modelCanvas = $("shape-isometric");
   const planCanvas = $("shape-grid");
+  const planCounts = $("shape-plan-counts");
   const joinBlocks = $("shape-join-blocks");
   const useParts = $("shape-use-parts");
   const deathStar = $("shape-death-star");
@@ -3886,8 +3952,7 @@ globalThis.BlockassoShapeView = (() => {
     else {
       $("shape-horizontal-axis").textContent = `${plane.columnAxis} →`;
       $("shape-vertical-axis").textContent = `${plane.rowAxis === "Y" ? "↑" : "↓"} ${plane.rowAxis}`;
-      if (is3D()) grid(planCanvas, plane, direction, line);
-      else requestPlan();
+      requestPlan();
     }
     paintGuide();
   }
@@ -4119,9 +4184,11 @@ globalThis.BlockassoShapeView = (() => {
     if (planFrame !== null) return;
     planFrame = requestAnimationFrame(() => {
       planFrame = null;
-      if (shapesPage.hidden || is3D() || !plane) return;
-      const layout = planeLayout(planCanvas, plane, planCamera);
+      if (shapesPage.hidden || $("shape-plane").hidden || !plane) return;
+      const layout = is3D() ? undefined : planeLayout(planCanvas, plane, planCamera);
       grid(planCanvas, plane, direction, line, layout);
+      labelPlanRuns(planCounts, planCanvas, plane, direction, line, layout);
+      if (!layout) return;
       $("shape-plan-scale").textContent = percent(layout.zoom);
       $("shape-plan-out").disabled = layout.zoom <= 1;
       $("shape-plan-in").disabled = layout.zoom >= layout.maxZoom;
